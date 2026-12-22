@@ -3,7 +3,11 @@
 	let menuOuvert = $state(false);
 
 	const liens  = [
-		{ href : '/', label: 'Accueil'}
+		{ href : '/', label: 'Accueil'},
+		{ href : '/depenses', label: 'Dépenses'},
+		{ href : '/tableur', label: 'Tableur'},
+		{ href : '/repartition', label: 'Répartition'},
+		{ href : '/donnees', label: 'Données'}
 	]
 
 	function fermerMenu() {
@@ -66,11 +70,14 @@
 		color: var(--bg-surface);
 		font-size: 1.05rem;
 		white-space: nowrap;
-		transition: opacity 0.15s ease;
+		transition: opacity 0.15s ease, color 0.15s ease;
+		margin: 1.0rem;
+		text-decoration: none;
 	}
 
 	nav a:hover {
 		opacity: 0.65;
+		color: var(--text-accent)
 	}
 
 	nav a.actif {

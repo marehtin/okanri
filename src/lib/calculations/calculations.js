@@ -143,7 +143,21 @@ export function getEnvelopeBalance(data, envelopeId) {
     return balance;
 }
 // Récupérer les dépenses dune envelope
+export function getEnvelopeExpenses(data, envelopeId, period = null) {
+    let total = 0;
 
+    for (const trans of data.transactions) {
+        if (
+            trans.type === 'expense' &&
+            trans.envelopeId === envelopeId &&
+            matchesPeriod(trans.date, period)
+        ) {
+            total += trans.amount;
+        }
+    }
+
+    return total;
+}
 // Récupérer la balance d'un compte
 
 // Récupérer la balance totale

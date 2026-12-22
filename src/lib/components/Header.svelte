@@ -50,6 +50,8 @@
 		background: var(--bg-header);
 		border-bottom: 1px solid var(--color-accent);
 		color: var(--bg-surface);
+		padding-left: 2.5rem;
+		padding-right: 2.5rem;
 	}
 
 	.header-inner {

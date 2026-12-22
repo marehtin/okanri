@@ -177,10 +177,58 @@ export function getAccountBalance(data, accountId) {
 
 
 // Récupérer la balance totale
-
+export function getTotalBalance(data) {
+    return data.accounts.reduce(
+        (sum, account) => sum + getAccountBalance(data, account.id),
+        0
+    );
+}
 // Récupérer les gains totaux
+export function getTotalIncome(data, period = null) {
+    let total = 0;
+
+    for (const tx of data.transactions) {
+        if (tx.type === 'income' && matchesPeriod(tx.date, period)) {
+            total += tx.amount;
+        }
+    }
+
+    return total;
+}
 
 // Récupérer les dépenses totales
+export function getTotalExpenses(data, period = null) {
+    let total = 0;
+
+    for (const tx of data.transactions) {
+        if (tx.type === 'expense' && matchesPeriod(tx.date, period)) {
+            total += tx.amount;
+        }
+    }
+
+    return total;
+}
 
 // Récupérer les épargnes
+export function getTotalSavings(data, period = null) {
+    // Une bourse avec targetAmount défini est considérée comme une épargne
+    const savingsIds = new Set(
+        data.envelopes.filter((e) => e.targetAmount != null).map((e) => e.id)
+    );
 
+    let total = 0;
+
+    for (const tx of data.transactions) {
+        if (tx.type !== 'income' || !matchesPeriod(tx.date, period)) continue;
+
+        if (Array.isArray(tx.splits)) {
+            for (const split of tx.splits) {
+                if (savingsIds.has(split.envelopeId)) total += split.amount;
+            }
+        } else if (savingsIds.has(tx.envelopeId)) {
+            total += tx.amount;
+        }
+    }
+
+    return total;
+}

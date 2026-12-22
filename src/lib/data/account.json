@@ -12,7 +12,8 @@
       "id": 0,
       "name": "Loyer",
       "initialAmount": 0,
-      "targetAmount": null
+      "targetAmount": null,
+      "isEpargne" : false
     }
   ],
   "allocations": {

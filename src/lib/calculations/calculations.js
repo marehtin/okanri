@@ -113,6 +113,12 @@ export function montantToPercent(amount, total, decimals=2) {
     return Math.round(((amount / total) * 100) * factor) / factor;
 }
 
+// la date est-elle de la bonne période ? (année/ année-mois)
+function matchesPeriod(date, period) {
+    if (period == null || period === '') return true;
+    return date.startsWith(String(period));
+}
+
 // Récupérer la balance d'une envelope
 
 // Récupérer les dépenses dune envelope

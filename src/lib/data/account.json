@@ -1,0 +1,34 @@
+{
+  "currency": "EUR",
+  "accounts": [
+    {
+      "id": 0,
+      "name": "Compte courant",
+      "initialAmount": 0
+    }
+  ],
+  "envelopes": [
+    {
+      "id": 0,
+      "name": "Loyer",
+      "initialAmount": 0,
+      "targetAmount": null
+    }
+  ],
+  "allocations": {
+    "2026-12": {
+      "0": 100
+    }
+  },
+  "transactions": [
+    {
+      "id": 0,
+      "date": "2026-12-02",
+      "type": "expense",
+      "label": "Loyer",
+      "amount": 70000,
+      "accountId": 0,
+      "envelopeId": 0
+    }
+  ]
+}

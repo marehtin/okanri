@@ -11,15 +11,15 @@
         <div class="bilan">
             <h2 class="titre">Bilan annuel 2026</h2>
             <div class="card-grid">
-                <article class="carte">
+                <article class="card">
                     <h3 class="card-title">Dépenses</h3>
                     <p class="card-content">1,000 €</p>
                 </article>
-                <article class="carte">
+                <article class="card">
                     <h3 class="card-title">Gains</h3>
                     <p class="card-content">1,000 €</p>
                 </article>
-                <article class="carte">
+                <article class="card">
                     <h3 class="card-title">Épargne</h3>
                     <p class="card-content">1,000 €</p>
                 </article>
@@ -124,7 +124,42 @@
         color: var(--text-primary);
     }
 
+    .bilan{
+        margin-top: 1.5rem;
+    }
 
+    .card-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+    }
+
+    .card {
+        display: flex;
+        margin-top: 0.5rem;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.35rem 0.65rem;
+        background: var(--bg-highlight);
+        color: var(--text-primary);
+        border-radius: 15px;
+    }
+
+    .card-title {
+        margin: 0;
+        font-size: clamp(1rem, 1.6vw, 1.35rem);
+        font-weight: 500;
+    }
+
+    .card-content {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        font-size: clamp(0.95rem, 1.45vw, 1.25rem);
+        font-weight: 700;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
 
 
     @media (max-width: 900px) {

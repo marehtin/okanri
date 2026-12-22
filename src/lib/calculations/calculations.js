@@ -159,6 +159,22 @@ export function getEnvelopeExpenses(data, envelopeId, period = null) {
     return total;
 }
 // Récupérer la balance d'un compte
+export function getAccountBalance(data, accountId) {
+    const account = data.accounts.find((acc) => acc.id === accountId);
+    if (!account) return 0;
+
+    let balance = account.initialAmount ?? 0;
+
+    for (const trans of data.transactions) {
+        if (trans.accountId !== accountId) continue;
+
+        if (trans.type === 'income') balance += trans.amount;
+        else if (trans.type === 'expense') balance -= trans.amount;
+    }
+
+    return balance;
+}
+
 
 // Récupérer la balance totale
 

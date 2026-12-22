@@ -1,6 +1,8 @@
 <script>
 </script>
-
+<svelte:head>
+    <title>Accueil — OKANRI</title>
+</svelte:head>
 <div class="container">
     <section class="gauche">
         <div class="solde">

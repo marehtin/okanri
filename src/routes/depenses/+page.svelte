@@ -1,6 +1,8 @@
 <script>
 </script>
-
+<svelte:head>
+    <title>Dépenses — OKANRI</title>
+</svelte:head>
 <div class="container">
 
 </div>

@@ -1,6 +1,8 @@
 <script>
 </script>
-
+<svelte:head>
+    <title>Tableur — OKANRI</title>
+</svelte:head>
 <div class="container">
 
 </div>

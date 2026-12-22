@@ -16,6 +16,8 @@
     --bg-highlight: var(--palette-mist);
 
     --text-primary: var(--palette-navy);
+    --text-accent: var(--palette-crimson);
+    --text-accentbis: var(--palette-teal);
     --text-on-dark: var(--palette-ivory);
 
     --color-primary: var(--palette-navy);

@@ -56,7 +56,62 @@ export function getMonthlyAllocations(data, yearMonth){
     return effectiveMonth ? {... data.allocations[effectiveMonth]} : {};
 }
 
-// Séparer les gains en pourcentages
+// Séparer les gains par les pourcentages
+
+export function splitAmountByPercentages(amount, allocation) {
+    const entries = Object.entries(allocation).filter(([, percent]) => Number(percent) > 0);
+    const totalPercent = entries.reduce((sum, [, p]) => sum + Number(p), 0);
+
+    if (entries.length === 0 || Math.abs(totalPercent - 100) > 0.01) {
+        throw new Error('La somme des pourcentages des bourses doit être égale à 100 %.');
+    }
+
+    const raw = entries.map(([id, percent]) => {
+        const pct = Number(percent);
+        const exact = Number(((amount * pct) / 100).toFixed(6));
+        const floored = Math.floor(exact);
+        return {
+            envelopeId: Number(id),
+            percent: pct,
+            amount: floored,
+            remainder: exact - floored
+        };
+    });
+
+    let delta = amount - raw.reduce((sum, item) => sum + item.amount, 0);
+    const byRemainder = raw.slice().sort((a, b) =>
+        delta >= 0 ? b.remainder - a.remainder : a.remainder - b.remainder
+    );
+
+    let idx = 0;
+    while (delta !== 0 && byRemainder.length > 0) {
+        const target = byRemainder[idx % byRemainder.length];
+        if (delta > 0) {
+            target.amount += 1;
+            delta -= 1;
+        } else if (target.amount > 0) {
+            target.amount -= 1;
+            delta += 1;
+        }
+        idx += 1;
+    }
+
+    return raw.map(({ envelopeId, percent, amount: cents }) => ({
+        envelopeId,
+        percent,
+        amount: cents
+    }));
+}
+
+// transformer un montant en pourcentage
+export function montantToPercent(amount, total, decimals=2) {
+    if (!Number.isFinite(amount) || !Number.isFinite(total) || total <= 0) {
+        return 0;
+    }
+
+    const factor = 10 ** decimals; //ceci permet d'arronger à la décimale près
+    return Math.round(((amount / total) * 100) * factor) / factor;
+}
 
 // Récupérer la balance d'une envelope
 

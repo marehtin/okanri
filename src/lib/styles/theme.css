@@ -1,11 +1,11 @@
 :root {
     --palette-crimson: #9a0f43;
     --palette-navy: #2b2c50;
-    --palette-sage: #aac0a5;
-    --palette-peach: #f3d5bb;
-    --palette-forest: #36523c;
+    --palette-mist: #cfe1e1;
+    --palette-ivory: #f4f1ec;
+    --palette-teal: #16696e;
 
-    --bg-page: #fcf8f4;
+    --bg-page: #f7f6f3;
     --bg-surface: #ffffff;
     --text-muted: #595a78;
     --border-soft: rgba(43, 44, 80, 0.16);
@@ -13,10 +13,10 @@
 
     --bg-header: var(--palette-navy);
     --bg-footer: var(--palette-navy);
-    --bg-highlight: var(--palette-sage);
+    --bg-highlight: var(--palette-mist);
 
     --text-primary: var(--palette-navy);
-    --text-on-dark: var(--palette-peach);
+    --text-on-dark: var(--palette-ivory);
 
     --color-primary: var(--palette-navy);
     --color-accent: var(--palette-crimson);

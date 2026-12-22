@@ -40,6 +40,22 @@ export function getCurrentYearMonth() {
 
 // Répartitions
 
+/**
+ * Retourne les pourcentages pour un mois donné.
+ * Si ceux-ci n'existent pas, on renvoie vide
+ */
+export function getMonthlyAllocations(data, yearMonth){
+    const months = Object.keys(data.allocations).sort();
+    let effectiveMonth = null;
+
+    for (const month of months){
+        if (month <= yearMonth) effectiveMonth = month;
+        else break;
+    }
+
+    return effectiveMonth ? {... data.allocations[effectiveMonth]} : {};
+}
+
 // Séparer les gains en pourcentages
 
 // Récupérer la balance d'une envelope

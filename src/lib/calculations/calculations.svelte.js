@@ -8,8 +8,6 @@ import {
 
 const STORAGE_KEY = 'okanri_data';
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const YEAR_MONTH_RE = /^\d{4}-\d{2}$/;
-const INTEGER_KEY_RE = /^\d+$/;
 const VALID_TX_TYPES = new Set(['income', 'expense']);
 
 export const finances = $state({

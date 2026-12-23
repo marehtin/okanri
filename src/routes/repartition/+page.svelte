@@ -184,7 +184,6 @@
                             id="env-target"
                             type="text"
                             placeholder="Optionnel"
-                            required
                             bind:value={envTarget}
                     />
                 </div>
@@ -329,13 +328,283 @@
 
 <style>
     .container {
+        display: flex;
+        flex-direction: column;
         gap: 1.75rem;
         font-family: 'Jura', system-ui, sans-serif;
     }
-
     @media (max-width: 900px) {
         .container {
         }
+    }
+    .tableau {
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+        width: 100%;
+        border-radius: 8px;
+        background: var(--bg-highlight);
+        padding: 1rem 1.25rem;
+        margin: 0.75rem auto;
+    }
+
+    .tableau h2 {
+        margin: 0;
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: var(--text-primary);
+    }
+
+    .add {
+        display: grid;
+        gap: 0.65rem;
+        align-items: end;
+        padding-bottom: 0.9rem;
+        border-bottom: 1.5px solid var(--border-soft);
+    }
+
+    .add-rubrique-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.25rem;
+    }
+
+    .add-rubrique {
+        grid-template-columns: 1fr;
+    }
+
+    .add-compte {
+        grid-template-columns: minmax(180px, 1.5fr) minmax(140px, 1fr) auto;
+    }
+
+    .field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        min-width: 0;
+    }
+
+    .field label {
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .field input,
+    .inline-input {
+        width: 100%;
+        height: 2.5rem;
+        padding: 0.35rem 0.55rem;
+        border: 2px solid var(--border-soft);
+        border-radius: 6px;
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        font-family: system-ui, sans-serif;
+        font-size: 0.92rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .field input:focus,
+    .inline-input:focus {
+        outline: none;
+        border-color: var(--border-strong);
+    }
+
+    .feedback {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--text-accentbis);
+    }
+
+    .feedback.error {
+        color: var(--text-accent);
+    }
+
+    .rubriques-grid,
+    .comptes-grid,
+    .archives-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+    }
+
+    .grid-head,
+    .grid-row {
+        display: grid;
+        gap: 0.75rem 1rem;
+        align-items: center;
+    }
+
+    .rubriques-grid .grid-head,
+    .rubriques-grid .grid-row,
+    .archives-grid .grid-head,
+    .archives-grid .grid-row {
+        grid-template-columns: minmax(150px, 1.5fr) minmax(115px, 0.8fr) minmax(115px, 0.8fr) 13rem;
+    }
+
+    .comptes-grid .grid-head,
+    .comptes-grid .grid-row {
+        grid-template-columns: minmax(160px, 1.5fr) minmax(120px, 0.8fr) 13rem;
+    }
+
+    .grid-head {
+        padding: 0 0.75rem 0.25rem;
+        border: 1.5px solid transparent;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        opacity: 0.75;
+    }
+
+    .grid-row {
+        padding: 0.6rem 0.75rem;
+        background: var(--bg-surface);
+        border: 1.5px solid var(--border-soft);
+        border-radius: 8px;
+        font-family: system-ui, sans-serif;
+        font-size: 0.94rem;
+        color: var(--text-primary);
+    }
+
+    .grid-row.editing {
+        border-color: var(--border-strong);
+    }
+
+    .cell-name {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        font-family: 'Jura', system-ui, sans-serif;
+        font-size: 1rem;
+        font-weight: 700;
+        min-width: 0;
+    }
+
+    .badge-epargne {
+        padding: 0.12rem 0.5rem;
+        border-radius: 999px;
+        background: var(--text-accentbis);
+        color: var(--bg-surface);
+        font-family: 'Jura', system-ui, sans-serif;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+
+    .cell-num {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 0.35rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .cell-num.negatif {
+        color: var(--text-accent);
+    }
+
+    .cell-edit {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        min-width: 0;
+    }
+
+    .cell-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.4rem;
+        white-space: nowrap;
+    }
+
+    .head {
+        text-align: right;
+    }
+
+    .label-edit {
+        display: none;
+        font-family: 'Jura', system-ui, sans-serif;
+        font-size: 0.82rem;
+        font-weight: 700;
+        opacity: 0.75;
+    }
+
+    .empty {
+        margin: 0.25rem 0 0;
+        font-family: system-ui, sans-serif;
+        font-size: 0.9rem;
+        font-style: italic;
+        color: var(--text-primary);
+        opacity: 0.65;
+    }
+
+    .btn-primary,
+    .btn-secondary,
+    .btn-archive,
+    .btn-restore {
+        height: 2.3rem;
+        padding: 0 0.85rem;
+        border-radius: 6px;
+        font-family: 'Jura', system-ui, sans-serif;
+        font-size: 0.92rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.2s ease, opacity 0.2s ease;
+    }
+
+    .btn-primary {
+        border: none;
+        background: var(--color-primary);
+        color: var(--bg-surface);
+    }
+
+    .btn-primary:hover {
+        background: var(--color-accent);
+    }
+
+    .btn-secondary {
+        border: 1.5px solid var(--border-soft);
+        background: transparent;
+        color: var(--text-primary);
+    }
+
+    .btn-secondary:hover {
+        border-color: var(--border-strong);
+    }
+
+    .btn-archive {
+        border: 1.5px solid var(--text-accent);
+        background: transparent;
+        color: var(--text-accent);
+    }
+
+    .btn-archive:hover {
+        background: var(--text-accent);
+        color: var(--bg-surface);
+    }
+
+    .btn-restore {
+        border: 1.5px solid var(--text-accentbis);
+        background: transparent;
+        color: var(--text-accentbis);
+    }
+
+    .btn-restore:hover {
+        background: var(--text-accentbis);
+        color: var(--bg-surface);
+    }
+
+    .btn-primary:active,
+    .btn-secondary:active,
+    .btn-archive:active,
+    .btn-restore:active {
+        transform: scale(0.97);
     }
 
 </style>

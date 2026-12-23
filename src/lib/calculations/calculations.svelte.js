@@ -74,32 +74,6 @@ function validateFinanceData(payload) {
         envelopeIds.add(env.id);
     }
 
-    for (const [month, map] of Object.entries(payload.allocations)) {
-        if (
-            !YEAR_MONTH_RE.test(month) ||
-            typeof map !== 'object' ||
-            map === null ||
-            Array.isArray(map)
-        ) {
-            return { ok: false, error: `Répartition invalide pour le mois ${month}.` };
-        }
-
-        for (const [idStr, value] of Object.entries(map)) {
-            if (
-                !INTEGER_KEY_RE.test(idStr) ||
-                !envelopeIds.has(Number(idStr)) ||
-                typeof value !== 'number' ||
-                !Number.isFinite(value) ||
-                value < 0
-            ) {
-                return {
-                    ok: false,
-                    error: `Entrée invalide dans allocations["${month}"] (enveloppe ${idStr}).`
-                };
-            }
-        }
-    }
-
     const txIds = new Set();
     for (const tx of payload.transactions) {
         if (

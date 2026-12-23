@@ -252,27 +252,27 @@ export function getTotalSavings(data, period = null) {
 }
 
 // récupérer le progrès d'une enveloppe
-export function getEnvelopesProgress(data, yearMonth = null){
+export function getEnvelopesProgress(data, yearMonth = null) {
     const progress = {};
 
-    for (const env of data.envelopes){
+    for (const env of data.envelopes) {
         let before = env.initialAmount ?? 0;
         let gains = 0;
         let depenses = 0;
 
-        for (const trans of data.transactions){
-            const transactionYearMonth = trans.date.slice(0,7);
+        for (const trans of data.transactions) {
+            const transactionYearMonth = trans.date.slice(0, 7);
             // on ignore les mois d'après
             if (yearMonth && transactionYearMonth > yearMonth) continue;
 
-            if (trans.type === 'expense' && trans.envelopeId === env.id){
-                //on ajoute au solde initial "before" si c'est avant sinon on met en depenses
+            if (trans.type === 'expense' && trans.envelopeId === env.id) {
+                // on ajoute au solde initial "before" si c'est avant sinon on met en depenses
                 if (yearMonth && transactionYearMonth < yearMonth) {
                     before -= trans.amount;
                 } else {
                     depenses += trans.amount;
                 }
-            } else if (trans.type === 'income'){
+            } else if (trans.type === 'income') {
                 let gain = 0;
                 if (Array.isArray(trans.splits)) {
                     for (const split of trans.splits) {
@@ -290,16 +290,15 @@ export function getEnvelopesProgress(data, yearMonth = null){
                     }
                 }
             }
-            const disponible = before + gains - depenses;
-            const isSavings = env.targetAmount != null && env.targetAmount > 0;
-            // si c'est une épargne on met la progress bar sur le targetAmount
-            const total = isSavings
-                ? env.targetAmount
-                : Math.max(0, before) + gains;
-            const pourcentage = Math.min(100, Math.max(0, montantToPercent(disponible, total)));
-
-            progress[env.id] = { disponible, total, pourcentage };
         }
-        return progress;
+        const disponible = before + gains - depenses;
+        const isSavings = env.targetAmount != null && env.targetAmount > 0;
+        const total = isSavings
+            ? env.targetAmount
+            : Math.max(0, before) + gains;
+        const pourcentage = Math.min(100, Math.max(0, montantToPercent(disponible, total)));
+
+        progress[env.id] = { disponible, total, pourcentage };
     }
+    return progress;
 }

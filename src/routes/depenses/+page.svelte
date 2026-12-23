@@ -36,6 +36,23 @@
     const activeEnvelopes = $derived(finances.data.envelopes.filter((env) => !env.archived));
     // @ts-ignore
     const progress = $derived(getEnvelopesProgress(finances.data, yearMonth));
+
+    $effect(() => {
+        if (!accounts.some((acc) => String(acc.id) === compte)) {
+            compte = accounts[0] ? String(accounts[0].id) : '';
+        }
+    });
+
+    $effect(() => {
+        if (type === 0) {
+            if (!activeEnvelopes.some((env) => String(env.id) === rubrique)) {
+                rubrique = activeEnvelopes[0] ? String(activeEnvelopes[0].id) : '';
+            }
+        } else if (rubrique !== '' && !activeEnvelopes.some((env) => String(env.id) === rubrique)) {
+            rubrique = '';
+        }
+    });
+
     const firstYear = $derived.by(() => {
         let min = currentYear;
 

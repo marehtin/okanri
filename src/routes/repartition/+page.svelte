@@ -292,6 +292,18 @@
         }
     }
 
+    /**
+     * @param {number} id
+     */
+    function handleRestore(id) {
+        envFeedback = null;
+        const res = setEnvelopeArchived(id, false);
+        if (res.ok) {
+            envFeedback = { type: 'ok', text: 'Enveloppe désarchivée.' };
+        } else {
+            envFeedback = { type: 'error', text: res.error };
+        }
+    }
 </script>
 <svelte:head>
     <title>Répartition — OKANRI</title>
@@ -551,9 +563,52 @@
 
     <div class="tableau">
         <h2>Enveloppes archivées</h2>
+
         <div class="archives-grid">
-            for each : ajouter une ligne au tableau
-            bouton pour désarchiver
+            <div class="grid-head">
+                <span>Nom</span>
+                <span class="align-right">Allocation</span>
+                <span class="align-right">Objectif</span>
+                <span class="align-right">Actions</span>
+            </div>
+
+            {#each archivedEnvelopes as env (env.id)}
+                {@const isSavings = env.targetAmount != null && env.targetAmount > 0}
+                <div class="grid-row">
+                    <div class="cell-name">
+                        <span>{env.name}</span>
+                        {#if isSavings}
+                            <span class="badge-epargne">Épargne</span>
+                        {/if}
+                    </div>
+
+                    <div class="cell-num">
+                        <span class="label-edit">Allocation :</span>
+                        {#if env.fixedAmount != null && env.fixedAmount > 0}
+                            <span>{formatEuros(env.fixedAmount)} / mois</span>
+                        {:else}
+                            <span>{env.allocation ?? 0} %</span>
+                        {/if}
+                    </div>
+
+                    <div class="cell-num">
+                        <span class="label-edit">Objectif :</span>
+                        <span>{isSavings ? formatEuros(env.targetAmount) : '—'}</span>
+                    </div>
+
+                    <div class="cell-actions">
+                        <button
+                                type="button"
+                                class="btn-restore"
+                                onclick={() => handleRestore(env.id)}
+                        >
+                            Désarchiver
+                        </button>
+                    </div>
+                </div>
+            {:else}
+                <p class="empty">Aucune enveloppe archivée.</p>
+            {/each}
         </div>
     </div>
 

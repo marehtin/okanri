@@ -306,8 +306,36 @@ export function archiveEnvelope(id) {
 
 // mettre à jour le nom d'une enveloppe
 
-// mettre à jour l'objectif de montant d'une enveloppe (>0 implique plan d'épargne)
+export function updateEnvelopeName(id, name) {
+    const env = finances.data.envelopes.find((e) => e.id === id);
+    if (!env) return { ok: false, error: 'Enveloppe introuvable.' };
 
+    const trimmed = String(name).trim();
+    if (!trimmed) return { ok: false, error: 'Le nom de l’enveloppe est obligatoire.' };
+
+    env.name = trimmed;
+    return saveFinances();
+}
+
+// mettre à jour l'objectif de montant d'une enveloppe (>0 implique plan d'épargne)
+export function updateEnvelopeTarget(id, targetAmount) {
+    const env = finances.data.envelopes.find((e) => e.id === id);
+    if (!env) return { ok: false, error: 'Enveloppe introuvable.' };
+
+    if (targetAmount === null || targetAmount === 0) {
+        env.targetAmount = null;
+    } else if (Number.isInteger(targetAmount) && targetAmount > 0) {
+        env.targetAmount = targetAmount;
+    } else {
+        return {
+            ok: false,
+            error: 'L’objectif doit être un entier positif en centimes (ou 0 / null pour désactiver).'
+        };
+    }
+
+    const saved = saveFinances();
+    return saved.ok ? { ok: true, isSavingsPlan: env.targetAmount !== null } : saved;
+}
 // mettre à jour les allocations
 
 // ajouter un gain global

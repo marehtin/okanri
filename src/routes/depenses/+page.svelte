@@ -437,6 +437,11 @@
         color: var(--text-accent);
     }
 
+    .envelopes-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+    }
+
     .progress {
         display: flex;
         flex-direction: column;
@@ -457,7 +462,7 @@
 
     .progress-fill {
         height: 100%;
-        background: var(--color-accent);
+        background: var(--text-accentbis);
         border-radius: 999px;
         transition: width 0.25s ease;
     }

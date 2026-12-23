@@ -865,6 +865,16 @@ export function applyMonthlyTransactionsIfNeeded() {
 
     if (changed) saveFinances();
 }
+
+// supprimer une opération (dépense ou gain)
+export function deleteTransaction(id) {
+    const target = finances.data.transactions.find((tx) => tx.id === id);
+    if (!target) return { ok: false, error: 'Opération introuvable.' };
+
+    finances.data.transactions = finances.data.transactions.filter((tx) => tx.id !== id);
+    return saveFinances();
+}
+
 // importer données json
 export function importJsonText(text) {
     let parsed;

@@ -5,14 +5,14 @@
         finances,
         addExpense,
         addIncome,
-        createMonthlyTransaction,
-        updateMonthlyTransaction,
-        deleteMonthlyTransaction,
-        saveFinances
+        deleteTransaction
     } from '#lib/calculations/calculations.svelte.js';
-    import { eurosToCents,
+    import {
+        eurosToCents,
+        formatDate,
         formatEuros,
-        getEnvelopesProgress} from '#lib/calculations/calculations.js';
+        getEnvelopesProgress
+    } from '#lib/calculations/calculations.js';
 
     const now = new Date();
     const currentYear = now.getFullYear();
@@ -235,6 +235,83 @@
         }
     }
 
+    const transactionsByEnvelope = $derived.by(() => {
+        /** @type {Record<number, Array<{ txId: number, date: string, type: 'income' | 'expense', label: string, amount: number, isSplit: boolean, accountName: string }>>} */
+        const grouped = {};
+
+        for (const env of activeEnvelopes) {
+            grouped[env.id] = [];
+        }
+
+        const accountNames = new Map(accounts.map((a) => [a.id, a.name]));
+
+        for (const tx of finances.data.transactions) {
+            if (!tx.date.startsWith(yearMonth)) continue;
+            const accountName = accountNames.get(tx.accountId) ?? 'Compte inconnu';
+
+            if (tx.type === 'expense') {
+                if (grouped[tx.envelopeId]) {
+                    grouped[tx.envelopeId].push({
+                        txId: tx.id,
+                        date: tx.date,
+                        type: 'expense',
+                        label: tx.label,
+                        amount: tx.amount,
+                        isSplit: false,
+                        accountName
+                    });
+                }
+            } else if (tx.type === 'income') {
+                if (Array.isArray(tx.splits)) {
+                    for (const split of tx.splits) {
+                        if (grouped[split.envelopeId]) {
+                            grouped[split.envelopeId].push({
+                                txId: tx.id,
+                                date: tx.date,
+                                type: 'income',
+                                label: tx.label,
+                                amount: split.amount,
+                                isSplit: true,
+                                accountName
+                            });
+                        }
+                    }
+                } else if (grouped[tx.envelopeId]) {
+                    grouped[tx.envelopeId].push({
+                        txId: tx.id,
+                        date: tx.date,
+                        type: 'income',
+                        label: tx.label,
+                        amount: tx.amount,
+                        isSplit: false,
+                        accountName
+                    });
+                }
+            }
+        }
+
+        // Tri du plus récent au plus ancien dans chaque rubrique
+        for (const list of Object.values(grouped)) {
+            list.sort((a, b) => b.date.localeCompare(a.date) || b.txId - a.txId);
+        }
+
+        return grouped;
+    });
+
+    /**
+     * @param {number} txId
+     */
+    function handleDeleteTransaction(txId) {
+        feedback = null;
+        const res = deleteTransaction(txId);
+        if (res.ok) {
+            feedback = { type: 'ok', text: 'Opération supprimée.' };
+        } else {
+            feedback = { type: 'error', text: res.error };
+        }
+    }
+
+
 </script>
 <svelte:head>
     <title>Dépenses — OKANRI</title>
@@ -370,6 +447,7 @@
     <div class="envelopes-grid">
         {#each activeEnvelopes as env (env.id)}
             {@const p = progress[env.id] ?? { disponible: 0, total: 0, pourcentage: 0 }}
+            {@const items = transactionsByEnvelope[env.id] ?? []}
             <div class="progress">
                 <h3>{env.name}</h3>
                 <div class="progress-track">
@@ -391,6 +469,40 @@
                 <p class={['progress-label', { negatif: p.disponible < 0 }]}>
                     {formatEuros(p.disponible)} disponibles / {formatEuros(p.total)}
                 </p>
+                {#if items.length === 0}
+                    <p class="empty">Aucune opération ce mois-ci.</p>
+                {:else}
+                    <ul class="tx-list">
+                        {#each items as item (`${item.txId}-${item.type}-${item.isSplit}`)}
+                            <li class="tx-row">
+                                <div class="tx-info">
+								<span class="tx-label">
+									{item.label || (item.type === 'expense' ? 'Dépense' : 'Gain')}
+                                    {#if item.isSplit}
+										<span class="badge-split">Réparti</span>
+									{/if}
+								</span>
+                                    <span class="tx-meta">
+									{formatDate(item.date)} · {item.accountName}
+								</span>
+                                </div>
+
+                                <span class={['tx-amount', { income: item.type === 'income', expense: item.type === 'expense' }]}>
+								{item.type === 'income' ? '+' : '−'} {formatEuros(item.amount)}
+							</span>
+
+                                <button
+                                        type="button"
+                                        class="btn-delete"
+                                        title="Supprimer cette opération"
+                                        onclick={() => handleDeleteTransaction(item.txId)}
+                                >
+                                    ×
+                                </button>
+                            </li>
+                        {/each}
+                    </ul>
+                {/if}
             </div>
         {/each}
     </div>
@@ -885,6 +997,95 @@
         font-size: 0.9rem;
         font-style: italic;
         opacity: 0.65;
+    }
+
+    .tx-list {
+        list-style: none;
+        margin: 0.5rem 0 0;
+        padding: 0.5rem 0 0;
+        border-top: 1px solid var(--border-soft);
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .tx-row {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.25rem 0;
+        font-family: system-ui, sans-serif;
+        font-size: 0.84rem;
+    }
+
+    .tx-info {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .tx-label {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+
+    .tx-meta {
+        font-size: 0.72rem;
+        color: var(--text-muted);
+    }
+
+    .badge-split {
+        padding: 0 0.3rem;
+        border-radius: 4px;
+        background: var(--bg-surface);
+        color: var(--text-muted);
+        font-size: 0.65rem;
+        font-weight: 600;
+    }
+
+    .tx-amount {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .tx-amount.income {
+        color: var(--text-accentbis);
+    }
+
+    .tx-amount.expense {
+        color: var(--text-accent);
+    }
+
+    .btn-delete {
+        padding: 0.15rem 0.35rem;
+        border: none;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: system-ui, sans-serif;
+        font-size: 0.78rem;
+        cursor: pointer;
+        transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-delete:hover {
+        color: var(--text-accent);
+        background: rgba(154, 15, 67, 0.08);
+    }
+
+    .empty {
+        margin: 0.4rem 0 0;
+        padding-top: 0.45rem;
+        border-top: 1px solid var(--border-soft);
+        font-family: system-ui, sans-serif;
+        font-size: 0.8rem;
+        font-style: italic;
+        color: var(--text-muted);
     }
 
     @media (max-width: 960px) {

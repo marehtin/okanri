@@ -5,7 +5,8 @@
         finances,
         addExpense,
         addIncome,
-        deleteTransaction
+        deleteTransaction,
+        deleteMonthlyTransaction
     } from '#lib/calculations/calculations.svelte.js';
     import {
         eurosToCents,

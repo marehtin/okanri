@@ -199,6 +199,24 @@ export function createAccount({ id, name }) {
 }
 
 // supprimer un compte bancaire
+export function deleteAccount(id) {
+    // on s'assure qu'il n'y a pas de transactions : il faut les supprimer d'abbord
+    const used = finances.data.transactions.some((tx) => tx.accountId === id);
+    if (used) {
+        return {
+            ok: false,
+            error: 'Impossible de supprimer ce compte : des opérations y sont rattachées.'
+        };
+    }
+
+    const prevLength = finances.data.accounts.length;
+    finances.data.accounts = finances.data.accounts.filter((a) => a.id !== id);
+    if (finances.data.accounts.length === prevLength) {
+        return { ok: false, error: 'Compte introuvable.' };
+    }
+
+    return saveFinances();
+}
 
 // créer une enveloppe
 

@@ -2,7 +2,8 @@ import defaultData from '#lib/data/account.json';
 import { browser } from '$app/env';
 
 import {
-    splitAmountByPercentages
+    splitAmountByPercentages,
+    getEnvelopeMonthlyIncome
 } from '#lib/calculations/calculations.js';
 
 const STORAGE_KEY = 'okanri_data';
@@ -51,15 +52,20 @@ function validateFinanceData(payload) {
 
     const envelopeIds = new Set();
     for (const env of payload.envelopes) {
+
+        const hasFixed = Number.isInteger(env?.fixedAmount) && env.fixedAmount > 0;
+        const hasAlloc =
+            typeof env?.allocation === 'number' &&
+            Number.isFinite(env.allocation) &&
+            env.allocation >= 0 &&
+            env.allocation <= 100;
+
         if (
             !Number.isInteger(env?.id) ||
             env.id < 0 ||
             envelopeIds.has(env.id) ||
             typeof env?.name !== 'string' ||
-            typeof env?.allocation !== 'number' ||
-            !Number.isFinite(env.allocation) ||
-            env.allocation < 0 ||
-            env.allocation > 100 ||
+            (!hasFixed && !hasAlloc) ||
             (env.targetAmount !== null &&
                 (!Number.isInteger(env.targetAmount) || env.targetAmount < 0))
         ) {
@@ -281,33 +287,82 @@ export function deleteAccount(id) {
 
 // créer une enveloppe
 /**
- * @param {{ name: string, targetAmount?: number | null, allocation?: number|null }} params
+ * @param {{
+ *   name: string,
+ *   targetAmount?: number | null,
+ *   allocation?: number | null,
+ *   fixedAmount?: number | null
+ * }} params
  * @returns {{ ok: true, id: number } | { ok: false, error: string }}
  */
-export function createEnvelope({ name, targetAmount = null, allocation = 0 }) {
+export function createEnvelope({
+                                   name,
+                                   targetAmount = null,
+                                   allocation = null,
+                                   fixedAmount = null
+                               }) {
     const trimmed = String(name).trim();
-    if (!trimmed) return { ok: false, error: 'Le nom de l’enveloppe est obligatoire.' };
+    if (!trimmed) {
+        return { ok: false, error: 'Le nom de l’enveloppe est obligatoire.' };
+    }
 
     const normalizedTarget = targetAmount === null || targetAmount === 0 ? null : targetAmount;
     if (
         normalizedTarget !== null &&
         (!Number.isInteger(normalizedTarget) || normalizedTarget < 0)
     ) {
-        return { ok: false, error: 'L’objectif doit être un entier positif en centimes (ou null / 0).' };
+        return {
+            ok: false,
+            error: 'L’objectif doit être un entier positif en centimes (ou null / 0).'
+        };
     }
 
-    if (typeof allocation !== 'number' || !Number.isFinite(allocation) || allocation < 0 || allocation > 100) {
-        return { ok: false, error: 'L’allocation doit être un pourcentage entre 0 et 100.' };
+    const normalizedFixed = fixedAmount === null || fixedAmount === 0 ? null : fixedAmount;
+    if (
+        normalizedFixed !== null &&
+        (!Number.isInteger(normalizedFixed) || normalizedFixed < 0)
+    ) {
+        return {
+            ok: false,
+            error: 'Le montant fixe doit être un entier positif en centimes.'
+        };
     }
 
     const id = getNextId(finances.data.envelopes);
-    finances.data.envelopes.push({
-        id,
-        name: trimmed,
-        allocation,
-        targetAmount: normalizedTarget,
-        archived: false
-    });
+
+    if (normalizedFixed !== null) {
+        // Mode montant fixe : on ne touche pas aux pourcentages
+        finances.data.envelopes.push({
+            id,
+            name: trimmed,
+            targetAmount: normalizedTarget,
+            fixedAmount: normalizedFixed,
+            allocation: null,
+            archived: false
+        });
+    } else {
+        // Mode pourcentage : on valide et on rééquilibre les 100 %
+        const pct = Number(allocation ?? 0);
+        if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+            return {
+                ok: false,
+                error: 'L’allocation doit être un pourcentage entre 0 et 100.'
+            };
+        }
+
+        const rebalanced = rebalanceAllocations(id, pct);
+        if (!rebalanced.ok) return rebalanced;
+
+        finances.data.envelopes.push({
+            id,
+            name: trimmed,
+            targetAmount: normalizedTarget,
+            fixedAmount: null,
+            allocation: pct,
+            archived: false
+        });
+    }
+
     const saved = saveFinances();
     return saved.ok ? { ok: true, id } : saved;
 }
@@ -363,15 +418,20 @@ export function setEnvelopeArchived(id, archived) {
 }
 
 function rebalanceAllocations(changedId, newAllocation) {
-    const others = finances.data.envelopes.filter((e) => !e.archived && e.id !== changedId);
+    // On ne rééquilibre QUE les enveloppes actives en mode pourcentage (fixedAmount == null)
+    const others = finances.data.envelopes.filter(
+        (e) => !e.archived && e.id !== changedId && e.fixedAmount == null
+    );
 
     if (others.length === 0) {
         if (Math.abs(newAllocation - 100) > 0.01) {
-            return { ok: false, error: 'Une enveloppe unique doit avoir 100 % d’allocation.' };
+            return {
+                ok: false,
+                error: 'Une enveloppe en pourcentage unique doit avoir 100 %.'
+            };
         }
         return { ok: true };
     }
-
     const buffer = others.find((e) => e.targetAmount != null && e.targetAmount > 0) ?? others[0];
     const otherTotal = others.reduce((sum, e) => sum + Number(e.allocation ?? 0), 0);
     const delta = Number((100 - (otherTotal + newAllocation)).toFixed(2));
@@ -388,31 +448,74 @@ function rebalanceAllocations(changedId, newAllocation) {
     return { ok: true };
 }
 
-
 /**
  * @param {number} id
- * @param {{ name: string, targetAmount: number | null, allocation: number }} updates
+ * @param {{
+ *   name: string,
+ *   targetAmount: number | null,
+ *   allocation?: number | null,
+ *   fixedAmount?: number | null
+ * }} updates
  * @returns {{ ok: true } | { ok: false, error: string }}
  */
-export function updateEnvelope(id, { name, targetAmount, allocation }) {
+export function updateEnvelope(id, { name, targetAmount, allocation = null, fixedAmount = null }) {
     const env = finances.data.envelopes.find((e) => e.id === id);
     if (!env) return { ok: false, error: 'Enveloppe introuvable.' };
 
-    const rebalanced = rebalanceAllocations(id, allocation);
-    if (!rebalanced.ok) return rebalanced;
-
-    const trimmed = name.trim();
+    const trimmed = String(name).trim();
     if (!trimmed) return { ok: false, error: 'Le nom est obligatoire.' };
-    if (targetAmount !== null && (!Number.isInteger(targetAmount) || targetAmount <= 0)) {
+
+    const normalizedTarget = targetAmount === null || targetAmount === 0 ? null : targetAmount;
+    if (
+        normalizedTarget !== null &&
+        (!Number.isInteger(normalizedTarget) || normalizedTarget <= 0)
+    ) {
         return { ok: false, error: "L'objectif doit être strictement positif." };
     }
-    if (typeof allocation !== 'number' || !Number.isFinite(allocation) || allocation < 0 || allocation > 100) {
-        return { ok: false, error: 'L’allocation doit être un pourcentage entre 0 et 100.' };
+
+    const normalizedFixed = fixedAmount === null || fixedAmount === 0 ? null : fixedAmount;
+    if (
+        normalizedFixed !== null &&
+        (!Number.isInteger(normalizedFixed) || normalizedFixed < 0)
+    ) {
+        return {
+            ok: false,
+            error: 'Le montant fixe doit être un entier positif en centimes.'
+        };
     }
 
-    env.name = trimmed;
-    env.targetAmount = targetAmount;
-    env.allocation = allocation;
+    const wasPercent = env.fixedAmount == null;
+
+    if (normalizedFixed !== null) {
+        // Cas 1 : passage de % vers montant fixe -> on reverse son ancien % à la tampon
+        if (wasPercent && Number(env.allocation ?? 0) > 0) {
+            const rebalanced = rebalanceAllocations(id, 0);
+            if (!rebalanced.ok) return rebalanced;
+        }
+
+        env.name = trimmed;
+        env.targetAmount = normalizedTarget;
+        env.fixedAmount = normalizedFixed;
+        env.allocation = null;
+    } else {
+        // Cas 2 : mode pourcentage (nouveau ou mis à jour)
+        const pct = Number(allocation ?? 0);
+        if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+            return {
+                ok: false,
+                error: 'L’allocation doit être un pourcentage entre 0 et 100.'
+            };
+        }
+
+        const rebalanced = rebalanceAllocations(id, pct);
+        if (!rebalanced.ok) return rebalanced;
+
+        env.name = trimmed;
+        env.targetAmount = normalizedTarget;
+        env.fixedAmount = null;
+        env.allocation = pct;
+    }
+
     return saveFinances();
 }
 
@@ -485,23 +588,45 @@ export function addIncome({ date, label, amount, accountId, envelopeId = null, m
             ...(monthlyTransactionId !== null ? { monthlyTransactionId } : {})
         });
     } else {
-        // Gain global réparti selon les pourcentages du mois
         const yearMonth = date.slice(0, 7);
-        // Gain global réparti selon le champ allocation de chaque enveloppe active
-        const allocation = {};
-        for (const env of finances.data.envelopes) {
-            if (!env.archived && Number(env.allocation ?? 0) > 0) {
-                allocation[env.id] = Number(env.allocation);
+        let remaining = amount;
+        const splits = [];
+
+        const fixedEnvelopes = finances.data.envelopes.filter(
+            (e) => !e.archived && e.fixedAmount != null && e.fixedAmount > 0
+        );
+
+        for (const env of fixedEnvelopes) {
+            if (remaining <= 0) break;
+
+            const alreadyReceived = getEnvelopeMonthlyIncome(finances.data, env.id, yearMonth);
+            const needed = Math.max(0, env.fixedAmount - alreadyReceived);
+            if (needed === 0) continue;
+
+            const toGive = Math.min(remaining, needed);
+            splits.push({
+                envelopeId: env.id,
+                percent: null,
+                amount: toGive
+            });
+            remaining -= toGive;
+        }
+
+        if (remaining > 0) {
+            const allocation = {};
+            for (const env of finances.data.envelopes) {
+                if (!env.archived && env.fixedAmount == null && Number(env.allocation ?? 0) > 0) {
+                    allocation[env.id] = Number(env.allocation);
+                }
+            }
+
+            try {
+                const percentSplits = splitAmountByPercentages(remaining, allocation);
+                splits.push(...percentSplits);
+            } catch (err) {
+                return { ok: false, error: err.message };
             }
         }
-
-        let splits;
-        try {
-            splits = splitAmountByPercentages(amount, allocation);
-        } catch (err) {
-            return { ok: false, error: err.message };
-        }
-
 
         finances.data.transactions.push({
             id,
@@ -510,8 +635,7 @@ export function addIncome({ date, label, amount, accountId, envelopeId = null, m
             label: trimmed,
             amount,
             accountId,
-            splits,
-            ...(monthlyTransactionId !== null ? { monthlyTransactionId } : {})
+            splits
         });
     }
 

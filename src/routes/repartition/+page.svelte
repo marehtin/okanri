@@ -28,6 +28,11 @@
     let editEnvTarget = $state('');
     let editEnvAllocation = $state('');
 
+    /** @type {'percent' | 'fixed'} */
+    let envAllocMode = $state('percent');
+    /** @type {'percent' | 'fixed'} */
+    let editEnvAllocMode = $state('percent');
+
     /**
      * Convertit une saisie en euros vers des centimes.
      * Retourne `undefined` si invalide, `null` si vide et `allowNull` est vrai.
@@ -55,11 +60,6 @@
     function handleAddEnvelope(event) {
         event.preventDefault();
         envFeedback = null;
-        const alloc = Number(envAllocation.trim().replace(',', '.')) || 0;
-        if (alloc > 100 || alloc < 0){
-            envFeedback = { type: 'error', text: 'Pourcentage trop important'}
-            return;
-        }
 
         const rawTarget = parseCentsInput(envTarget, { allowNull: true });
         if (rawTarget === undefined) {
@@ -68,15 +68,37 @@
         }
         const targetCents = rawTarget === 0 ? null : rawTarget;
 
+        let allocation = null;
+        let fixedAmount = null;
+
+        if (envAllocMode === 'fixed') {
+            const cents = parseCentsInput(envAllocation, { allowNull: false });
+            if (cents === undefined || cents === null || cents <= 0) {
+                envFeedback = { type: 'error', text: 'Montant fixe invalide (ex. 700).' };
+                return;
+            }
+            fixedAmount = cents;
+        } else {
+            const pct = Number(envAllocation.trim().replace(',', '.'));
+            if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+                envFeedback = { type: 'error', text: 'Pourcentage invalide (entre 0 et 100).' };
+                return;
+            }
+            allocation = pct;
+        }
+
         const res = createEnvelope({
             name: envName,
             targetAmount: targetCents,
-            allocation: 0
+            allocation,
+            fixedAmount
         });
 
         if (res.ok) {
             envName = '';
             envTarget = '';
+            envAllocation = '';
+            envAllocMode = 'percent';
             envFeedback = { type: 'ok', text: 'Enveloppe ajoutée.' };
         } else {
             envFeedback = { type: 'error', text: res.error };
@@ -102,7 +124,14 @@
         editEnvName = env.name;
         editEnvTarget = centsToInput(env.targetAmount);
         envFeedback = null;
-        editEnvAllocation = String(env.allocation ?? 0).replace('.', ',');
+
+        if (env.fixedAmount != null && env.fixedAmount > 0) {
+            editEnvAllocMode = 'fixed';
+            editEnvAllocation = centsToInput(env.fixedAmount);
+        } else {
+            editEnvAllocMode = 'percent';
+            editEnvAllocation = String(env.allocation ?? 0).replace('.', ',');
+        }
     }
 
     function cancelEditEnvelope() {
@@ -117,12 +146,6 @@
         event.preventDefault();
         envFeedback = null;
 
-        const alloc = Number(editEnvAllocation.trim().replace(',', '.')) || 0;
-        if (alloc > 100 || alloc < 0){
-            envFeedback = { type: 'error', text: 'Pourcentage trop important'}
-            return;
-        }
-
         const rawTarget = parseCentsInput(editEnvTarget, { allowNull: true });
         if (rawTarget === undefined) {
             envFeedback = { type: 'error', text: 'Objectif invalide (ex. 1500, ou vide).' };
@@ -130,10 +153,30 @@
         }
         const targetCents = rawTarget === 0 ? null : rawTarget;
 
+        let allocation = null;
+        let fixedAmount = null;
+
+        if (editEnvAllocMode === 'fixed') {
+            const cents = parseCentsInput(editEnvAllocation, { allowNull: false });
+            if (cents === undefined || cents === null || cents <= 0) {
+                envFeedback = { type: 'error', text: 'Montant fixe invalide (ex. 700).' };
+                return;
+            }
+            fixedAmount = cents;
+        } else {
+            const pct = Number(editEnvAllocation.trim().replace(',', '.'));
+            if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+                envFeedback = { type: 'error', text: 'Pourcentage invalide (entre 0 et 100).' };
+                return;
+            }
+            allocation = pct;
+        }
+
         const res = updateEnvelope(id, {
             name: editEnvName,
             targetAmount: targetCents,
-            allocation: alloc
+            allocation,
+            fixedAmount
         });
 
         if (res.ok) {
@@ -229,14 +272,20 @@
 
                         <div class="cell-edit">
                             <span class="mobile-label">Allocation</span>
-                            <input
-                                    class="inline-input align-right"
-                                    type="text"
-                                    inputmode="decimal"
-                                    placeholder="12"
-                                    aria-label="Objectif d'épargne en euros"
-                                    bind:value={editEnvAllocation}
-                            />
+                            <div class="alloc-input-group">
+                                <input
+                                        class="inline-input align-right"
+                                        type="text"
+                                        inputmode="decimal"
+                                        placeholder={editEnvAllocMode === 'fixed' ? 'ex. 700' : 'ex. 25'}
+                                        aria-label="Allocation"
+                                        bind:value={editEnvAllocation}
+                                />
+                                <select aria-label="Type d'allocation" bind:value={editEnvAllocMode}>
+                                    <option value="percent">%</option>
+                                    <option value="fixed">€</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="cell-edit">
@@ -269,7 +318,11 @@
 
                         <div class="cell-num">
                             <span class="label-edit">Allocation :</span>
-                            <span>{env.allocation ?? 0} %</span>
+                            {#if env.fixedAmount != null && env.fixedAmount > 0}
+                                <span>{formatEuros(env.fixedAmount)} / mois</span>
+                            {:else}
+                                <span>{env.allocation ?? 0} %</span>
+                            {/if}
                         </div>
 
                         <div class="cell-num">
@@ -602,6 +655,31 @@
     .btn-archive:active,
     .btn-restore:active {
         transform: scale(0.97);
+    }
+
+    .alloc-input-group {
+        display: grid;
+        grid-template-columns: 1.5fr 0.5fr;
+        gap: 0.35rem;
+        align-items: center;
+    }
+
+    .alloc-input-group select {
+        height: 2.5rem;
+        padding: 0 0.45rem;
+        border: 2px solid var(--border-soft);
+        border-radius: 6px;
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        font-family: system-ui, sans-serif;
+        font-size: 0.88rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .alloc-input-group select:focus {
+        outline: none;
+        border-color: var(--border-strong);
     }
 
     @media (max-width: 720px) {

@@ -280,3 +280,22 @@ export function getEnvelopesProgress(data, yearMonth = null) {
     }
     return progress;
 }
+
+
+export function getEnvelopeMonthlyIncome(data, envelopeId, yearMonth) {
+    let total = 0;
+
+    for (const tx of data.transactions) {
+        if (tx.type !== 'income' || !matchesPeriod(tx.date, yearMonth)) continue;
+
+        if (Array.isArray(tx.splits)) {
+            for (const split of tx.splits) {
+                if (split.envelopeId === envelopeId) total += split.amount;
+            }
+        } else if (tx.envelopeId === envelopeId) {
+            total += tx.amount;
+        }
+    }
+
+    return total;
+}

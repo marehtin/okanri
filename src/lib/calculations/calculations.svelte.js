@@ -296,25 +296,17 @@ export function deleteEnvelope(id) {
     finances.data.envelopes = finances.data.envelopes.filter((e) => e.id !== id);
     return saveFinances();
 }
+/**
+ * @param {number} id
+ * @param {boolean} archived
+ * @returns {{ ok: true } | { ok: false, error: string }}
+ */
+export function setEnvelopeArchived(id, archived) {
+    const env = finances.data.envelopes.find((e) => e.id === id);
+    if (!env) return { ok: false, error: 'Enveloppe introuvable.' };
 
-export function archiveEnvelope(id) {
-    if (!finances.data.envelopes.some((e) => e.id === id)) {
-        return { ok: false, error: 'Enveloppe introuvable.' };
-    }
-
-    const key = String(id);
-    const usedInAlloc = Object.values(finances.data.allocations).some(
-        (map) => Number(map[key] ?? 0) > 0
-    );
-    if (usedInAlloc) {
-        return {
-            ok: false,
-            error: 'Passez d’abord cette enveloppe à 0 % dans vos allocations mensuelles.'
-        };
-    }
-    const envelope = finances.data.envelopes.find((a) => a.id === id);
-    envelope.archived = !envelope.archived; //archiver / désarchiver
-    return saveFinances();
+    env.archived = archived;
+    return { ok: true };
 }
 
 /**

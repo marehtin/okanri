@@ -125,6 +125,10 @@
         color: var(--text-accentbis);
     }
 
+    .montant-solde.negatif {
+        color: var(--text-accent);
+    }
+
     .droite {
         display: grid;
         grid-template-columns: 1fr;

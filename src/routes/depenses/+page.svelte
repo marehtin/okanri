@@ -6,6 +6,9 @@
         addExpense,
         addIncome,
         deleteTransaction,
+        saveFinances,
+        createMonthlyTransaction,
+        updateMonthlyTransaction,
         deleteMonthlyTransaction
     } from '#lib/calculations/calculations.svelte.js';
     import {

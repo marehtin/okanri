@@ -5,9 +5,9 @@
 	const liens  = [
 		{ href : '/', label: 'Accueil'},
 		{ href : '/depenses', label: 'Dépenses'},
-		{ href : '/tableur', label: 'Tableur'},
+		//{ href : '/tableur', label: 'Tableur'},
 		{ href : '/repartition', label: 'Répartition'},
-		{ href : '/donnees', label: 'Données'}
+	//	{ href : '/donnees', label: 'Données'}
 	]
 
 	function fermerMenu() {

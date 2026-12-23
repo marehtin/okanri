@@ -140,10 +140,13 @@
 
                 if (mtRes.ok) {
                     const mt = finances.data.monthlyTransactions.find((m) => m.id === mtRes.id);
-                    if (mt) {
-                        mt.lastAppliedMonth = yearMonth;
-                        saveFinances();
-                    }
+                    if (mt) mt.lastAppliedMonth = yearMonth;
+
+                    // On lie la transaction qui vient d'être créée au modèle mensuel
+                    const createdTx = finances.data.transactions.find((tx) => tx.id === res.id);
+                    if (createdTx) createdTx.monthlyTransactionId = mtRes.id;
+
+                    saveFinances();
                 }
             }
 

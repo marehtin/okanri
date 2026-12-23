@@ -97,6 +97,13 @@ function validateFinanceData(payload) {
     const txIds = new Set();
     for (const tx of payload.transactions) {
         if (
+            tx.monthlyTransactionId !== undefined &&
+            tx.monthlyTransactionId !== null &&
+            (!Number.isInteger(tx.monthlyTransactionId) || tx.monthlyTransactionId < 0)
+        ) {
+            return { ok: false, error: `monthlyTransactionId invalide sur l'opération id ${tx.id}.` };
+        }
+        if (
             !Number.isInteger(tx?.id) ||
             tx.id < 0 ||
             txIds.has(tx.id) ||
@@ -184,6 +191,8 @@ function validateFinanceData(payload) {
             monthlyIds.add(mt.id);
         }
     }
+
+
 
     return { ok: true, data: payload };
 }
@@ -446,7 +455,7 @@ export function updateAllocations(yearMonth, allocationMap) {
 
 // ajouter un gain global
 // ajouter un gain dans une enveloppe (une fonction pour les deux)
-export function addIncome({ date, label, amount, accountId, envelopeId = null}){
+export function addIncome({ date, label, amount, accountId, envelopeId = null, monthlyTransactionId = null}){
     // si envelopeId = null alors on réparti, sinon on n'ajoute que dans l'envelope en question
     const trimmed = String(label).trim();
     if (!ISO_DATE_RE.test(date)) return { ok: false, error: 'Date invalide (YYYY-MM-DD).' };
@@ -472,7 +481,8 @@ export function addIncome({ date, label, amount, accountId, envelopeId = null}){
             label: trimmed,
             amount,
             accountId,
-            envelopeId
+            envelopeId,
+            ...(monthlyTransactionId !== null ? { monthlyTransactionId } : {})
         });
     } else {
         // Gain global réparti selon les pourcentages du mois
@@ -500,7 +510,8 @@ export function addIncome({ date, label, amount, accountId, envelopeId = null}){
             label: trimmed,
             amount,
             accountId,
-            splits
+            splits,
+            ...(monthlyTransactionId !== null ? { monthlyTransactionId } : {})
         });
     }
 
@@ -509,7 +520,7 @@ export function addIncome({ date, label, amount, accountId, envelopeId = null}){
 }
 
 // effectuer une dépense
-export function addExpense({ date, label, amount, accountId, envelopeId }) {
+export function addExpense({ date, label, amount, accountId, envelopeId, monthlyTransactionId = null }) {
     const trimmed = String(label).trim();
     if (!ISO_DATE_RE.test(date)) return { ok: false, error: 'Date invalide (YYYY-MM-DD).' };
     if (!Number.isInteger(amount) || amount <= 0) {
@@ -530,7 +541,8 @@ export function addExpense({ date, label, amount, accountId, envelopeId }) {
         label: trimmed,
         amount,
         accountId,
-        envelopeId
+        envelopeId,
+        ...(monthlyTransactionId !== null ? { monthlyTransactionId } : {})
     });
     const saved = saveFinances();
     return saved.ok ? { ok: true, id } : saved;
@@ -621,6 +633,48 @@ export function updateMonthlyTransaction(id, { type, label, amount, day, account
     mt.accountId = accountId;
     mt.envelopeId = type === 'income' && envelopeId === null ? null : envelopeId;
 
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    const currentMonth = `${year}-${String(month).padStart(2, '0')}`;
+    const maxDay = new Date(year, month, 0).getDate();
+    const targetDay = Math.min(day, maxDay);
+    const updatedDate = `${currentMonth}-${String(targetDay).padStart(2, '0')}`;
+
+    const currentMonthTx = finances.data.transactions.find(
+        (tx) => tx.monthlyTransactionId === id && tx.date.startsWith(currentMonth)
+    );
+
+    if (currentMonthTx) {
+        currentMonthTx.date = updatedDate;
+        currentMonthTx.type = type;
+        currentMonthTx.label = trimmed;
+        currentMonthTx.amount = amount;
+        currentMonthTx.accountId = accountId;
+
+        if (type === 'expense') {
+            currentMonthTx.envelopeId = envelopeId;
+            delete currentMonthTx.splits;
+        } else if (envelopeId !== null) {
+            currentMonthTx.envelopeId = envelopeId;
+            delete currentMonthTx.splits;
+        } else {
+            // Gain en répartition automatique : on recalcule les splits
+            const allocation = {};
+            for (const env of finances.data.envelopes) {
+                if (!env.archived && Number(env.allocation ?? 0) > 0) {
+                    allocation[env.id] = Number(env.allocation);
+                }
+            }
+            try {
+                currentMonthTx.splits = splitAmountByPercentages(amount, allocation);
+                delete currentMonthTx.envelopeId;
+            } catch (err) {
+                return { ok: false, error: err.message };
+            }
+        }
+    }
+
     return saveFinances();
 }
 
@@ -667,14 +721,16 @@ export function applyMonthlyTransactionsIfNeeded() {
                     label: mt.label,
                     amount: mt.amount,
                     accountId: mt.accountId,
-                    envelopeId: mt.envelopeId
+                    envelopeId: mt.envelopeId,
+                    monthlyTransactionId: mt.id
                 })
                 : addIncome({
                     date,
                     label: mt.label,
                     amount: mt.amount,
                     accountId: mt.accountId,
-                    envelopeId: mt.envelopeId ?? null
+                    envelopeId: mt.envelopeId ?? null,
+                    monthlyTransactionId: mt.id
                 });
 
         if (res.ok) {

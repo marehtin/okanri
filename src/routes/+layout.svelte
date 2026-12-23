@@ -3,8 +3,13 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import Header from '#lib/components/Header.svelte';
 	import Footer from '#lib/components/Footer.svelte';
-
+	import { onMount } from 'svelte';
+	import { hydrateFinances } from '#lib/calculations/calculations.svelte.js';
 	let { children } = $props();
+
+	onMount(() => {
+		hydrateFinances();
+	});
 </script>
 
 <svelte:head>

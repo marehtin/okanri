@@ -7,6 +7,7 @@ import {
 
 const STORAGE_KEY = 'okanri_data';
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const YEAR_MONTH_RE = /^\d{4}-\d{2}$/;
 const VALID_TX_TYPES = new Set(['income', 'expense']);
 
 export const finances = $state({
@@ -136,6 +137,51 @@ function validateFinanceData(payload) {
                     error: `Le gain id ${tx.id} doit contenir soit splits, soit envelopeId.`
                 };
             }
+        }
+    }
+
+    if (payload.monthlyTransactions !== undefined) {
+        if (!Array.isArray(payload.monthlyTransactions)) {
+            return { ok: false, error: 'Le champ monthlyTransactions doit être un tableau.' };
+        }
+
+        const monthlyIds = new Set();
+        for (const mt of payload.monthlyTransactions) {
+            if (
+                !Number.isInteger(mt?.id) ||
+                mt.id < 0 ||
+                monthlyIds.has(mt.id) ||
+                !VALID_TX_TYPES.has(mt?.type) ||
+                typeof mt?.label !== 'string' ||
+                !Number.isInteger(mt?.amount) ||
+                mt.amount <= 0 ||
+                !Number.isInteger(mt?.day) ||
+                mt.day < 1 ||
+                mt.day > 31 ||
+                !accountIds.has(mt?.accountId) ||
+                (mt.lastAppliedMonth !== null && !YEAR_MONTH_RE.test(mt.lastAppliedMonth))
+            ) {
+                return {
+                    ok: false,
+                    error: `Transaction mensuelle invalide (id : ${mt?.id ?? 'inconnu'}).`
+                };
+            }
+
+            if (mt.type === 'expense' && !envelopeIds.has(mt.envelopeId)) {
+                return {
+                    ok: false,
+                    error: `Enveloppe introuvable sur la dépense mensuelle id ${mt.id}.`
+                };
+            }
+
+            if (mt.type === 'income' && mt.envelopeId !== null && !envelopeIds.has(mt.envelopeId)) {
+                return {
+                    ok: false,
+                    error: `Enveloppe introuvable sur le gain mensuel id ${mt.id}.`
+                };
+            }
+
+            monthlyIds.add(mt.id);
         }
     }
 
@@ -446,9 +492,6 @@ export function addIncome({ date, label, amount, accountId, envelopeId = null}){
             return { ok: false, error: err.message };
         }
 
-        if (!Object.hasOwn(finances.data.allocations, yearMonth)) {
-            finances.data.allocations[yearMonth] = allocation;
-        }
 
         finances.data.transactions.push({
             id,
@@ -502,6 +545,145 @@ export function deleteExpense(id) {
 
     finances.data.transactions = finances.data.transactions.filter((tx) => tx.id !== id);
     return saveFinances();
+}
+
+
+// créer une transaction mensuelle
+export function createMonthlyTransaction({ type, label, amount, day, accountId, envelopeId = null }) {
+    const trimmed = String(label).trim();
+    if (!VALID_TX_TYPES.has(type)) return { ok: false, error: 'Type invalide.' };
+    if (!trimmed) return { ok: false, error: 'Le libellé est obligatoire.' };
+    if (!Number.isInteger(amount) || amount <= 0) {
+        return { ok: false, error: 'Le montant doit être un entier strictement positif (en centimes).' };
+    }
+    if (!Number.isInteger(day) || day < 1 || day > 31) {
+        return { ok: false, error: 'Le jour doit être compris entre 1 et 31.' };
+    }
+    if (!finances.data.accounts.some((a) => a.id === accountId)) {
+        return { ok: false, error: 'Compte bancaire introuvable.' };
+    }
+    if (type === 'expense' && !finances.data.envelopes.some((e) => e.id === envelopeId)) {
+        return { ok: false, error: 'Enveloppe introuvable.' };
+    }
+    if (type === 'income' && envelopeId !== null && !finances.data.envelopes.some((e) => e.id === envelopeId)) {
+        return { ok: false, error: 'Enveloppe introuvable.' };
+    }
+
+    if (!Array.isArray(finances.data.monthlyTransactions)) {
+        finances.data.monthlyTransactions = [];
+    }
+
+    const id = getNextId(finances.data.monthlyTransactions);
+    finances.data.monthlyTransactions.push({
+        id,
+        type,
+        label: trimmed,
+        amount,
+        day,
+        accountId,
+        envelopeId: type === 'income' && envelopeId === null ? null : envelopeId,
+        lastAppliedMonth: null
+    });
+
+    const saved = saveFinances();
+    return saved.ok ? { ok: true, id } : saved;
+}
+
+// modifier une transaction mensuelle (ne modifie PAS les mois précédents ni lastAppliedMonth)
+export function updateMonthlyTransaction(id, { type, label, amount, day, accountId, envelopeId = null }) {
+    const list = finances.data.monthlyTransactions ?? [];
+    const mt = list.find((item) => item.id === id);
+    if (!mt) return { ok: false, error: 'Transaction mensuelle introuvable.' };
+
+    const trimmed = String(label).trim();
+    if (!VALID_TX_TYPES.has(type)) return { ok: false, error: 'Type invalide.' };
+    if (!trimmed) return { ok: false, error: 'Le libellé est obligatoire.' };
+    if (!Number.isInteger(amount) || amount <= 0) {
+        return { ok: false, error: 'Le montant doit être un entier strictement positif (en centimes).' };
+    }
+    if (!Number.isInteger(day) || day < 1 || day > 31) {
+        return { ok: false, error: 'Le jour doit être compris entre 1 et 31.' };
+    }
+    if (!finances.data.accounts.some((a) => a.id === accountId)) {
+        return { ok: false, error: 'Compte bancaire introuvable.' };
+    }
+    if (type === 'expense' && !finances.data.envelopes.some((e) => e.id === envelopeId)) {
+        return { ok: false, error: 'Enveloppe introuvable.' };
+    }
+    if (type === 'income' && envelopeId !== null && !finances.data.envelopes.some((e) => e.id === envelopeId)) {
+        return { ok: false, error: 'Enveloppe introuvable.' };
+    }
+
+    mt.type = type;
+    mt.label = trimmed;
+    mt.amount = amount;
+    mt.day = day;
+    mt.accountId = accountId;
+    mt.envelopeId = type === 'income' && envelopeId === null ? null : envelopeId;
+
+    return saveFinances();
+}
+
+// supprimer une transaction mensuelle
+export function deleteMonthlyTransaction(id) {
+    const list = finances.data.monthlyTransactions ?? [];
+    const prevLength = list.length;
+    finances.data.monthlyTransactions = list.filter((item) => item.id !== id);
+    if (finances.data.monthlyTransactions.length === prevLength) {
+        return { ok: false, error: 'Transaction mensuelle introuvable.' };
+    }
+    return saveFinances();
+}
+
+
+
+export function applyMonthlyTransactionsIfNeeded() {
+    const list = finances.data.monthlyTransactions;
+    if (!Array.isArray(list) || list.length === 0) return;
+
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    const currentMonth = `${year}-${String(month).padStart(2, '0')}`;
+    const maxDay = new Date(year, month, 0).getDate();
+
+    let changed = false;
+
+    for (const mt of list) {
+        // Déjà appliquée ce mois-ci -> on saute
+        if (mt.lastAppliedMonth === currentMonth) continue;
+
+        // Si le jour dépasse la fin du mois (ex. 31 en février), on plafonne
+        const targetDay = Math.min(mt.day, maxDay);
+
+        // Si la date prévue n'est pas encore passée ce mois-ci -> on attend
+        if (now.getDate() < targetDay) continue;
+
+        const date = `${currentMonth}-${String(targetDay).padStart(2, '0')}`;
+        const res =
+            mt.type === 'expense'
+                ? addExpense({
+                    date,
+                    label: mt.label,
+                    amount: mt.amount,
+                    accountId: mt.accountId,
+                    envelopeId: mt.envelopeId
+                })
+                : addIncome({
+                    date,
+                    label: mt.label,
+                    amount: mt.amount,
+                    accountId: mt.accountId,
+                    envelopeId: mt.envelopeId ?? null
+                });
+
+        if (res.ok) {
+            mt.lastAppliedMonth = currentMonth;
+            changed = true;
+        }
+    }
+
+    if (changed) saveFinances();
 }
 // importer données json
 export function importJsonText(text) {

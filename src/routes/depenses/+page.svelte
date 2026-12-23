@@ -4,7 +4,11 @@
     import {
         finances,
         addExpense,
-        addIncome
+        addIncome,
+        createMonthlyTransaction,
+        updateMonthlyTransaction,
+        deleteMonthlyTransaction,
+        saveFinances
     } from '#lib/calculations/calculations.svelte.js';
     import { eurosToCents,
         formatEuros,
@@ -28,8 +32,20 @@
     let rubrique = $state(''); // '' = répartition auto en mode Gain
     let label = $state('');
     let amount = $state('');
+    let isMonthly = $state(false);
     /** @type {{ type: 'ok' | 'error', text: string } | null} */
     let feedback = $state(null);
+
+    const monthlyTransactions = $derived(finances.data.monthlyTransactions ?? []);
+    // Édition en ligne d'une transaction mensuelle
+    let editingMtId = $state(null);
+    let editMtType = $state(0); // 0 = Dépense, 1 = Gain
+    let editMtLabel = $state('');
+    let editMtAmount = $state('');
+    let editMtDay = $state(1);
+    let editMtCompte = $state('');
+    let editMtRubrique = $state('');
+    let mtFeedback = $state(null);
 
     const yearMonth = $derived(`${year}-${String(month).padStart(2, '0')}`);
     const accounts = $derived(finances.data.accounts);
@@ -108,14 +124,111 @@
                 });
 
         if (res.ok) {
+            if (isMonthly) {
+                const mtType = type === 0 ? 'expense' : 'income';
+                const mtEnvelopeId =
+                    type === 0 ? Number(rubrique) : rubrique === '' ? null : Number(rubrique);
+
+                const mtRes = createMonthlyTransaction({
+                    type: mtType,
+                    label,
+                    amount: cents,
+                    day,
+                    accountId,
+                    envelopeId: mtEnvelopeId
+                });
+
+                if (mtRes.ok) {
+                    const mt = finances.data.monthlyTransactions.find((m) => m.id === mtRes.id);
+                    if (mt) {
+                        mt.lastAppliedMonth = yearMonth;
+                        saveFinances();
+                    }
+                }
+            }
+
             feedback = {
                 type: 'ok',
                 text: type === 0 ? 'Dépense ajoutée.' : 'Gain ajouté.'
             };
             label = '';
             amount = '';
+            isMonthly = false;
         } else {
             feedback = { type: 'error', text: res.error };
+        }
+    }
+
+    function centsToInput(cents) {
+        if (cents == null) return '';
+        const euros = cents / 100;
+        return Number.isInteger(euros) ? String(euros) : euros.toFixed(2).replace('.', ',');
+    }
+
+    function startEditMonthly(mt) {
+        editingMtId = mt.id;
+        editMtType = mt.type === 'expense' ? 0 : 1;
+        editMtLabel = mt.label;
+        editMtAmount = centsToInput(mt.amount);
+        editMtDay = mt.day;
+        editMtCompte = String(mt.accountId);
+        editMtRubrique = mt.envelopeId === null ? '' : String(mt.envelopeId);
+        mtFeedback = null;
+    }
+
+    function cancelEditMonthly() {
+        editingMtId = null;
+    }
+
+    function handleSaveMonthly(event, id) {
+        event.preventDefault();
+        mtFeedback = null;
+
+        const cents = eurosToCents(editMtAmount);
+        if (cents === null || cents <= 0) {
+            mtFeedback = { type: 'error', text: 'Montant invalide (ex. 42,50).' };
+            return;
+        }
+
+        const dayNum = Number(editMtDay);
+        if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 31) {
+            mtFeedback = { type: 'error', text: 'Jour invalide (1 à 31).' };
+            return;
+        }
+
+        if (editMtType === 0 && editMtRubrique === '') {
+            mtFeedback = { type: 'error', text: 'Choisissez une rubrique pour une dépense.' };
+            return;
+        }
+
+        const res = updateMonthlyTransaction(id, {
+            type: editMtType === 0 ? 'expense' : 'income',
+            label: editMtLabel,
+            amount: cents,
+            day: dayNum,
+            accountId: Number(editMtCompte),
+            envelopeId: editMtType === 0 ? Number(editMtRubrique) : editMtRubrique === '' ? null : Number(editMtRubrique)
+        });
+
+        if (res.ok) {
+            editingMtId = null;
+            mtFeedback = {
+                type: 'ok',
+                text: 'Transaction mensuelle mise à jour (effectif pour les prochaines applications).'
+            };
+        } else {
+            mtFeedback = { type: 'error', text: res.error };
+        }
+    }
+
+    function handleDeleteMonthly(id) {
+        mtFeedback = null;
+        const res = deleteMonthlyTransaction(id);
+        if (res.ok) {
+            if (editingMtId === id) editingMtId = null;
+            mtFeedback = { type: 'ok', text: 'Transaction mensuelle supprimée.' };
+        } else {
+            mtFeedback = { type: 'error', text: res.error };
         }
     }
 
@@ -230,6 +343,11 @@
 
         </div>
 
+        <label class="checkbox-field">
+            <input type="checkbox" bind:checked={isMonthly} />
+            <span>Répéter chaque mois (le {day})</span>
+        </label>
+
         <button
                 type="submit"
                 class="btn-submit"
@@ -271,6 +389,133 @@
                 </p>
             </div>
         {/each}
+    </div>
+
+    <div class="monthly-section">
+        <h3>Transactions mensuelles</h3>
+
+        {#if mtFeedback}
+            <p class="feedback" class:error={mtFeedback.type === 'error'} role="status">
+                {mtFeedback.text}
+            </p>
+        {/if}
+
+        <div class="monthly-list">
+            {#each monthlyTransactions as mt (mt.id)}
+                {const accName = $derived(accounts.find((a) => a.id === mt.accountId)?.name ?? '—')}
+                {const envName = $derived(
+                    mt.envelopeId === null
+                        ? 'Répartition auto'
+                        : (finances.data.envelopes.find((e) => e.id === mt.envelopeId)?.name ?? '—')
+                )}
+                {#if editingMtId === mt.id}
+                    <form class="monthly-row editing" onsubmit={(e) => handleSaveMonthly(e, mt.id)}>
+                        <div class="field">
+                            <label for={`mt-type-${mt.id}`}>Type</label>
+                            <select
+                                    id={`mt-type-${mt.id}`}
+                                    bind:value={editMtType}
+                                    onchange={() => {
+								if (editMtType === 1) editMtRubrique = '';
+								else if (editMtRubrique === '' && activeEnvelopes[0]) {
+									editMtRubrique = String(activeEnvelopes[0].id);
+								}
+							}}
+                            >
+                                <option value={0}>Dépense</option>
+                                <option value={1}>Gain</option>
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label for={`mt-label-${mt.id}`}>Libellé</label>
+                            <input id={`mt-label-${mt.id}`} type="text" required bind:value={editMtLabel} />
+                        </div>
+
+                        <div class="field">
+                            <label for={`mt-amount-${mt.id}`}>Montant (€)</label>
+                            <input
+                                    id={`mt-amount-${mt.id}`}
+                                    type="text"
+                                    inputmode="decimal"
+                                    required
+                                    bind:value={editMtAmount}
+                            />
+                        </div>
+
+                        <div class="field field-jour">
+                            <label for={`mt-day-${mt.id}`}>Jour</label>
+                            <input
+                                    id={`mt-day-${mt.id}`}
+                                    type="number"
+                                    min="1"
+                                    max="31"
+                                    step="1"
+                                    required
+                                    bind:value={editMtDay}
+                            />
+                        </div>
+
+                        <div class="field">
+                            <label for={`mt-acc-${mt.id}`}>Compte</label>
+                            <select id={`mt-acc-${mt.id}`} bind:value={editMtCompte}>
+                                {#each accounts as acc (acc.id)}
+                                    <option value={String(acc.id)}>{acc.name}</option>
+                                {/each}
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label for={`mt-env-${mt.id}`}>Rubrique</label>
+                            <select id={`mt-env-${mt.id}`} bind:value={editMtRubrique}>
+                                {#if editMtType === 1}
+                                    <option value="">Répartition automatique</option>
+                                {/if}
+                                {#each activeEnvelopes as env (env.id)}
+                                    <option value={String(env.id)}>{env.name}</option>
+                                {/each}
+                            </select>
+                        </div>
+
+                        <div class="monthly-actions">
+                            <button type="submit" class="btn-small primary">Enregistrer</button>
+                            <button type="button" class="btn-small" onclick={cancelEditMonthly}>Annuler</button>
+                        </div>
+                    </form>
+                {:else}
+                    <div class="monthly-row">
+                        <div class="monthly-info">
+                            <span class="monthly-label">{mt.label}</span>
+                            <span class="monthly-meta">
+							<span class={['monthly-badge', { gain: mt.type === 'income' }]}>
+								{mt.type === 'income' ? 'Gain' : 'Dépense'}
+							</span>
+							Le {mt.day} · {accName} · {envName}
+						</span>
+                        </div>
+
+                        <span class={['monthly-amount', { gain: mt.type === 'income' }]}>
+						{mt.type === 'income' ? '+' : '-'}{formatEuros(mt.amount)}
+					</span>
+
+                        <div class="monthly-actions">
+                            <button type="button" class="btn-small" onclick={() => startEditMonthly(mt)}>
+                                Modifier
+                            </button>
+                            <button
+                                    type="button"
+                                    class="btn-small danger"
+                                    onclick={() => handleDeleteMonthly(mt.id)}
+                            >
+                                Supprimer
+                            </button>
+                        </div>
+                    </div>
+                {/if}
+            {:else}
+                <p class="empty">Aucune transaction mensuelle enregistrée.</p>
+            {/each}
+        </div>
     </div>
 
 </div>
@@ -495,8 +740,153 @@
     .progress-label.negatif {
         color: var(--text-accent);
     }
+    .checkbox-field {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: system-ui, sans-serif;
+        font-size: 0.92rem;
+        color: var(--text-primary);
+        cursor: pointer;
+    }
+
+    .checkbox-field input[type='checkbox'] {
+        width: 1.1rem;
+        height: 1.1rem;
+        accent-color: var(--color-primary);
+        cursor: pointer;
+    }
+
+    .monthly-section {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+        background: var(--bg-highlight);
+        border-radius: 8px;
+        margin: 1.25rem auto 0;
+        padding: 1rem;
+    }
+
+    .monthly-section h3 {
+        margin: 0;
+    }
+
+    .monthly-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .monthly-row {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: 0.75rem 1rem;
+        align-items: center;
+        padding: 0.65rem 0.85rem;
+        background: var(--bg-surface);
+        border: 1.5px solid var(--border-soft);
+        border-radius: 8px;
+    }
+
+    .monthly-row.editing {
+        grid-template-columns: repeat(6, 1fr);
+        border-color: var(--border-strong);
+    }
+
+    .monthly-row.editing .monthly-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+    }
+
+    .monthly-info {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        min-width: 0;
+    }
+
+    .monthly-label {
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .monthly-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        font-family: system-ui, sans-serif;
+        font-size: 0.84rem;
+        color: var(--text-primary);
+        opacity: 0.8;
+    }
+
+    .monthly-badge {
+        padding: 0.1rem 0.45rem;
+        border-radius: 999px;
+        background: var(--color-accent);
+        color: var(--bg-surface);
+        font-size: 0.72rem;
+        font-weight: 700;
+    }
+
+    .monthly-badge.gain {
+        background: var(--text-accentbis);
+    }
+
+    .monthly-amount {
+        font-family: system-ui, sans-serif;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-accent);
+        white-space: nowrap;
+    }
+
+    .monthly-amount.gain {
+        color: var(--text-accentbis);
+    }
+
+    .monthly-actions {
+        display: flex;
+        gap: 0.4rem;
+    }
+
+    .btn-small {
+        height: 2.1rem;
+        padding: 0 0.75rem;
+        border: 1.5px solid var(--border-soft);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text-primary);
+        font-family: 'Jura', system-ui, sans-serif;
+        font-size: 0.86rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .btn-small.primary {
+        border: none;
+        background: var(--color-primary);
+        color: var(--bg-surface);
+    }
+
+    .btn-small.danger {
+        border-color: var(--text-accent);
+        color: var(--text-accent);
+    }
+
+    .empty {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        font-size: 0.9rem;
+        font-style: italic;
+        opacity: 0.65;
+    }
 
     @media (max-width: 960px) {
+        .monthly-row.editing {
+            grid-template-columns: repeat(3, 1fr);
+        }
         .month-selector {
             display: grid;
             grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -513,6 +903,17 @@
     }
 
     @media (max-width: 720px) {
+
+        .monthly-row,
+        .monthly-row.editing {
+            grid-template-columns: 1fr;
+            align-items: stretch;
+        }
+
+        .monthly-actions {
+            justify-content: flex-end;
+        }
+
         .envelopes-grid {
             grid-template-columns: repeat(1, 1fr);
         }

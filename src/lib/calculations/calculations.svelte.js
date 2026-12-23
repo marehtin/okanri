@@ -2,7 +2,6 @@ import defaultData from '#lib/data/account.json';
 import { browser } from '$app/env';
 
 import {
-    getMonthlyAllocations,
     splitAmountByPercentages
 } from '#lib/calculations/calculations.js';
 
@@ -27,10 +26,7 @@ function validateFinanceData(payload) {
     if (
         !Array.isArray(payload.accounts) ||
         !Array.isArray(payload.envelopes) ||
-        !Array.isArray(payload.transactions) ||
-        typeof payload.allocations !== 'object' ||
-        payload.allocations === null ||
-        Array.isArray(payload.allocations)
+        !Array.isArray(payload.transactions)
     ) {
         return {
             ok: false,
@@ -59,7 +55,10 @@ function validateFinanceData(payload) {
             env.id < 0 ||
             envelopeIds.has(env.id) ||
             typeof env?.name !== 'string' ||
-            !Number.isInteger(env?.initialAmount) ||
+            typeof env?.allocation !== 'number' ||
+            !Number.isFinite(env.allocation) ||
+            env.allocation < 0 ||
+            env.allocation > 100 ||
             (env.targetAmount !== null &&
                 (!Number.isInteger(env.targetAmount) || env.targetAmount < 0))
         ) {
@@ -227,10 +226,10 @@ export function deleteAccount(id) {
 
 // créer une enveloppe
 /**
- * @param {{ name: string, targetAmount?: number | null }} params
+ * @param {{ name: string, targetAmount?: number | null, allocation?: number|null }} params
  * @returns {{ ok: true, id: number } | { ok: false, error: string }}
  */
-export function createEnvelope({ name, targetAmount = null }) {
+export function createEnvelope({ name, targetAmount = null, allocation = 0 }) {
     const trimmed = String(name).trim();
     if (!trimmed) return { ok: false, error: 'Le nom de l’enveloppe est obligatoire.' };
 
@@ -239,17 +238,20 @@ export function createEnvelope({ name, targetAmount = null }) {
         normalizedTarget !== null &&
         (!Number.isInteger(normalizedTarget) || normalizedTarget < 0)
     ) {
-        return {
-            ok: false,
-            error: 'L’objectif doit être un entier positif en centimes (ou null / 0).'
-        };
+        return { ok: false, error: 'L’objectif doit être un entier positif en centimes (ou null / 0).' };
+    }
+
+    if (typeof allocation !== 'number' || !Number.isFinite(allocation) || allocation < 0 || allocation > 100) {
+        return { ok: false, error: 'L’allocation doit être un pourcentage entre 0 et 100.' };
     }
 
     const id = getNextId(finances.data.envelopes);
     finances.data.envelopes.push({
         id,
         name: trimmed,
-        targetAmount: normalizedTarget
+        allocation,
+        targetAmount: normalizedTarget,
+        archived: false
     });
     const saved = saveFinances();
     return saved.ok ? { ok: true, id } : saved;
@@ -261,11 +263,13 @@ export function deleteEnvelope(id) {
         return { ok: false, error: 'Enveloppe introuvable.' };
     }
 
-    const usedInTx = finances.data.transactions.some(
-        (tx) =>
-            tx.envelopeId === id ||
-            (Array.isArray(tx.splits) && tx.splits.some((s) => s.envelopeId === id))
-    );
+    const env = finances.data.envelopes.find((e) => e.id === id);
+    if (env && Number(env.allocation ?? 0) > 0) {
+        return {
+            ok: false,
+            error: 'Passez d’abord cette enveloppe à 0 % avant de la supprimer.'
+        };
+    }
     if (usedInTx) {
         return {
             ok: false,
@@ -305,10 +309,10 @@ export function setEnvelopeArchived(id, archived) {
 
 /**
  * @param {number} id
- * @param {{ name: string, targetAmount: number | null }} updates
+ * @param {{ name: string, targetAmount: number | null, allocation: number }} updates
  * @returns {{ ok: true } | { ok: false, error: string }}
  */
-export function updateEnvelope(id, { name, targetAmount }) {
+export function updateEnvelope(id, { name, targetAmount, allocation }) {
     const env = finances.data.envelopes.find((e) => e.id === id);
     if (!env) return { ok: false, error: 'Enveloppe introuvable.' };
 
@@ -317,10 +321,14 @@ export function updateEnvelope(id, { name, targetAmount }) {
     if (targetAmount !== null && (!Number.isInteger(targetAmount) || targetAmount <= 0)) {
         return { ok: false, error: "L'objectif doit être strictement positif." };
     }
+    if (typeof allocation !== 'number' || !Number.isFinite(allocation) || allocation < 0 || allocation > 100) {
+        return { ok: false, error: 'L’allocation doit être un pourcentage entre 0 et 100.' };
+    }
 
     env.name = trimmed;
     env.targetAmount = targetAmount;
-    return { ok: true };
+    env.allocation = allocation;
+    return saveFinances();
 }
 
 // mettre à jour les allocations
@@ -393,7 +401,13 @@ export function addIncome({ date, label, amount, accountId, envelopeId = null}){
     } else {
         // Gain global réparti selon les pourcentages du mois
         const yearMonth = date.slice(0, 7);
-        const allocation = getMonthlyAllocations(finances.data, yearMonth);
+        // Gain global réparti selon le champ allocation de chaque enveloppe active
+        const allocation = {};
+        for (const env of finances.data.envelopes) {
+            if (!env.archived && Number(env.allocation ?? 0) > 0) {
+                allocation[env.id] = Number(env.allocation);
+            }
+        }
 
         let splits;
         try {

@@ -16,6 +16,7 @@
 
     let envName = $state('');
     let envTarget = $state('');
+    let envAllocation = $state('');
     /** @type {{ type: 'ok' | 'error', text: string } | null} */
     let envFeedback = $state(null);
 
@@ -23,6 +24,7 @@
     let editingEnvId = $state(null);
     let editEnvName = $state('');
     let editEnvTarget = $state('');
+    let editEnvAllocation = $state('');
 
     /**
      * Convertit une saisie en euros vers des centimes.
@@ -51,6 +53,11 @@
     function handleAddEnvelope(event) {
         event.preventDefault();
         envFeedback = null;
+        const alloc = Number(envAllocation.trim().replace(',', '.')) || 0;
+        if (alloc > 100 || alloc < 0){
+            envFeedback = { type: 'error', text: 'Pourcentage trop important'}
+            return;
+        }
 
         const rawTarget = parseCentsInput(envTarget, { allowNull: true });
         if (rawTarget === undefined) {
@@ -61,7 +68,8 @@
 
         const res = createEnvelope({
             name: envName,
-            targetAmount: targetCents
+            targetAmount: targetCents,
+            allocation: alloc
         });
 
         if (res.ok) {
@@ -85,13 +93,14 @@
     }
 
     /**
-     * @param {{ id: any; name: any; targetAmount: any; archived?: boolean; }} env
+     * @param {{ id: any; name: any; targetAmount: any; archived?: boolean; allocation?: any}} env
      */
     function startEditEnvelope(env) {
         editingEnvId = env.id;
         editEnvName = env.name;
         editEnvTarget = centsToInput(env.targetAmount);
         envFeedback = null;
+        editEnvAllocation = String(env.allocation ?? 0).replace('.', ',');
     }
 
     function cancelEditEnvelope() {
@@ -106,6 +115,12 @@
         event.preventDefault();
         envFeedback = null;
 
+        const alloc = Number(editEnvAllocation.trim().replace(',', '.')) || 0;
+        if (alloc > 100 || alloc < 0){
+            envFeedback = { type: 'error', text: 'Pourcentage trop important'}
+            return;
+        }
+
         const rawTarget = parseCentsInput(editEnvTarget, { allowNull: true });
         if (rawTarget === undefined) {
             envFeedback = { type: 'error', text: 'Objectif invalide (ex. 1500, ou vide).' };
@@ -115,7 +130,8 @@
 
         const res = updateEnvelope(id, {
             name: editEnvName,
-            targetAmount: targetCents
+            targetAmount: targetCents,
+            allocation: alloc
         });
 
         if (res.ok) {
@@ -161,6 +177,16 @@
                     />
                 </div>
                 <div class="field">
+                    <label for="env-target">Allocation</label>
+                    <input
+                            id="env-target"
+                            type="text"
+                            placeholder="Optionnel"
+                            required
+                            bind:value={envAllocation}
+                    />
+                </div>
+                <div class="field">
                     <label for="env-target">Objectif épargne (€)</label>
                     <input
                             id="env-target"
@@ -180,8 +206,9 @@
         <div class="rubriques-grid">
             <div class="grid-head">
                 <span>Nom</span>
-                <span class="head">Objectif</span>
-                <span class="head">Actions</span>
+                <span class="align-right">Allocation</span>
+                <span class="align-right">Objectif</span>
+                <span class="align-right">Actions</span>
             </div>
             {#each activeEnvelopes as env (env.id)}
                 {const isSavings = $derived(env.targetAmount != null && env.targetAmount > 0)}
@@ -199,6 +226,18 @@
                                     aria-label="Nom de l'enveloppe"
                                     required
                                     bind:value={editEnvName}
+                            />
+                        </div>
+
+                        <div class="cell-edit">
+                            <span class="mobile-label">Allocation</span>
+                            <input
+                                    class="inline-input align-right"
+                                    type="text"
+                                    inputmode="decimal"
+                                    placeholder="12"
+                                    aria-label="Objectif d'épargne en euros"
+                                    bind:value={editEnvAllocation}
                             />
                         </div>
 
@@ -228,6 +267,11 @@
                             {#if isSavings}
                                 <span class="badge-epargne">Épargne</span>
                             {/if}
+                        </div>
+
+                        <div class="cell-num">
+                            <span class="label-edit">Allocation :</span>
+                            <span>{env.allocation ?? 0} %</span>
                         </div>
 
                         <div class="cell-num">
@@ -478,7 +522,7 @@
         white-space: nowrap;
     }
 
-    .head {
+    .align-right {
         text-align: right;
     }
 

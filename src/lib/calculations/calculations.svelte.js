@@ -221,11 +221,31 @@ export function createAccount({ name, initialAmount = 0 }) {
     }
 
     const id = getNextId(finances.data.accounts);
-    finances.data.accounts.push({ id, name: trimmed, initialAmount });
+    // On met initialAmount à 0 si c'est un montant positif, car il va être enregistré en gain
+    const storedInitial = initialAmount > 0 ? 0 : initialAmount;
+    finances.data.accounts.push({ id, name: trimmed, initialAmount: storedInitial });
+
+    if (initialAmount > 0) {
+        const today = new Date().toISOString().slice(0, 10);
+        const incomeRes = addIncome({
+            date: today,
+            label: `Solde initial — ${trimmed}`,
+            amount: initialAmount,
+            accountId: id,
+            envelopeId: null // déclenche la répartition automatique
+        });
+
+        if (!incomeRes.ok) {
+            // Annule la création du compte si la répartition échoue
+            finances.data.accounts = finances.data.accounts.filter((a) => a.id !== id);
+            return incomeRes;
+        }
+        return { ok: true, id };
+    }
+
     const saved = saveFinances();
     return saved.ok ? { ok: true, id } : saved;
 }
-
 // mettre à jour le nom d'un compte bancaire
 
 export function updateAccountName({ id, name }) {

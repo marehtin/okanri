@@ -3,13 +3,18 @@
 
 
     import {
+        createAccount,
         createEnvelope,
-        finances, setEnvelopeArchived,
+        deleteAccount,
+        finances,
+        setEnvelopeArchived,
+        updateAccountName,
         updateEnvelope,
     } from '#lib/calculations/calculations.svelte.js';
     import {
         eurosToCents,
         formatEuros,
+        getAccountBalance
     } from '#lib/calculations/calculations.js';
 
     const activeEnvelopes = $derived(finances.data.envelopes.filter((env) => !env.archived));
@@ -32,6 +37,15 @@
     let envAllocMode = $state('percent');
     /** @type {'percent' | 'fixed'} */
     let editEnvAllocMode = $state('percent');
+
+    let accName = $state('');
+    let accInitial = $state('');
+    /** @type {{ type: 'ok' | 'error', text: string } | null} */
+    let accFeedback = $state(null);
+
+    /** @type {number | null} */
+    let editingAccId = $state(null);
+    let editAccName = $state('');
 
     /**
      * Convertit une saisie en euros vers des centimes.
@@ -206,6 +220,78 @@
         }
     }
 
+    /**
+     * @param {{ preventDefault: () => void; }} event
+     */
+    function handleAddAccount(event) {
+        event.preventDefault();
+        accFeedback = null;
+
+        const initialCents = parseCentsInput(accInitial, { allowNegative: true });
+        if (initialCents === undefined || initialCents === null) {
+            accFeedback = { type: 'error', text: 'Solde initial invalide (ex. 1200,50 ou -50).' };
+            return;
+        }
+
+        const res = createAccount({
+            name: accName,
+            initialAmount: initialCents
+        });
+
+        if (res.ok) {
+            accName = '';
+            accInitial = '';
+            accFeedback = { type: 'ok', text: 'Compte bancaire ajouté.' };
+        } else {
+            accFeedback = { type: 'error', text: res.error };
+        }
+    }
+
+    /**
+     * @param {{ id: number; name: string }} account
+     */
+    function startEditAccount(account) {
+        editingAccId = account.id;
+        editAccName = account.name;
+        accFeedback = null;
+    }
+
+    function cancelEditAccount() {
+        editingAccId = null;
+    }
+
+    /**
+     * @param {SubmitEvent & { currentTarget: EventTarget & HTMLFormElement; }} event
+     * @param {number} id
+     */
+    function handleSaveAccount(event, id) {
+        event.preventDefault();
+        accFeedback = null;
+
+        const res = updateAccountName({ id, name: editAccName });
+
+        if (res.ok) {
+            editingAccId = null;
+            accFeedback = { type: 'ok', text: 'Nom du compte mis à jour.' };
+        } else {
+            accFeedback = { type: 'error', text: res.error };
+        }
+    }
+
+    /**
+     * @param {number} id
+     */
+    function handleDeleteAccount(id) {
+        accFeedback = null;
+        const res = deleteAccount(id);
+        if (res.ok) {
+            if (editingAccId === id) editingAccId = null;
+            accFeedback = { type: 'ok', text: 'Compte supprimé.' };
+        } else {
+            accFeedback = { type: 'error', text: res.error };
+        }
+    }
+
 </script>
 <svelte:head>
     <title>Répartition — OKANRI</title>
@@ -357,12 +443,109 @@
 
     <div class="tableau">
         <h2>Comptes bancaires</h2>
-        <div class="add add-compte">
-            ajouter compte bancaire : nom et montant initial
-        </div>
+
+        <form class="add add-compte" onsubmit={handleAddAccount}>
+            <div class="field">
+                <label for="acc-name">Nom</label>
+                <input
+                        id="acc-name"
+                        type="text"
+                        placeholder="ex. Compte courant, Livret A…"
+                        required
+                        bind:value={accName}
+                />
+            </div>
+
+            <div class="field">
+                <label for="acc-initial">Montant initial (€)</label>
+                <input
+                        id="acc-initial"
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="0"
+                        bind:value={accInitial}
+                />
+            </div>
+
+            <button type="submit" class="btn-primary">Ajouter</button>
+        </form>
+
+        {#if accFeedback}
+            <p class={['feedback', { error: accFeedback.type === 'error' }]} role="status">
+                {accFeedback.text}
+            </p>
+        {/if}
+
         <div class="comptes-grid">
-            for each : afficher nom et solde
-            on peut modifier le nom
+            <div class="grid-head">
+                <span>Nom</span>
+                <span class="align-right">Solde actuel</span>
+                <span class="align-right">Actions</span>
+            </div>
+
+            {#each accounts as account (account.id)}
+                {@const balance = getAccountBalance(finances.data, account.id)}
+
+                {#if editingAccId === account.id}
+                    <form
+                            class="grid-row editing"
+                            onsubmit={(e) => handleSaveAccount(e, account.id)}
+                    >
+                        <div class="cell-edit">
+                            <span class="mobile-label">Nom</span>
+                            <input
+                                    class="inline-input"
+                                    type="text"
+                                    aria-label="Nom du compte"
+                                    required
+                                    bind:value={editAccName}
+                            />
+                        </div>
+
+                        <div class={['cell-num', { negatif: balance < 0 }]}>
+                            <span class="label-edit">Solde :</span>
+                            <span>{formatEuros(balance)}</span>
+                        </div>
+
+                        <div class="cell-actions">
+                            <button type="submit" class="btn-primary">Enregistrer</button>
+                            <button type="button" class="btn-secondary" onclick={cancelEditAccount}>
+                                Annuler
+                            </button>
+                        </div>
+                    </form>
+                {:else}
+                    <div class="grid-row">
+                        <div class="cell-name">
+                            <span>{account.name}</span>
+                        </div>
+
+                        <div class={['cell-num', { negatif: balance < 0 }]}>
+                            <span class="label-edit">Solde :</span>
+                            <span>{formatEuros(balance)}</span>
+                        </div>
+
+                        <div class="cell-actions">
+                            <button
+                                    type="button"
+                                    class="btn-secondary"
+                                    onclick={() => startEditAccount(account)}
+                            >
+                                Modifier
+                            </button>
+                            <button
+                                    type="button"
+                                    class="btn-archive"
+                                    onclick={() => handleDeleteAccount(account.id)}
+                            >
+                                Supprimer
+                            </button>
+                        </div>
+                    </div>
+                {/if}
+            {:else}
+                <p class="empty">Aucun compte bancaire.</p>
+            {/each}
         </div>
     </div>
 

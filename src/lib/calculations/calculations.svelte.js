@@ -445,9 +445,44 @@ export function addIncome({ date, label, amount, accountId, envelopeId = null}){
 }
 
 // effectuer une dépense
+export function addExpense({ date, label, amount, accountId, envelopeId }) {
+    const trimmed = String(label).trim();
+    if (!trimmed) return { ok: false, error: 'Le libellé est obligatoire.' };
+    if (!ISO_DATE_RE.test(date)) return { ok: false, error: 'Date invalide (YYYY-MM-DD).' };
+    if (!Number.isInteger(amount) || amount <= 0) {
+        return { ok: false, error: 'Le montant doit être un entier strictement positif (en centimes).' };
+    }
+    if (!finances.data.accounts.some((a) => a.id === accountId)) {
+        return { ok: false, error: 'Compte bancaire introuvable.' };
+    }
+    if (!finances.data.envelopes.some((e) => e.id === envelopeId)) {
+        return { ok: false, error: 'Enveloppe introuvable.' };
+    }
 
+    const id = getNextId(finances.data.transactions);
+    finances.data.transactions.push({
+        id,
+        date,
+        type: 'expense',
+        label: trimmed,
+        amount,
+        accountId,
+        envelopeId
+    });
+    const saved = saveFinances();
+    return saved.ok ? { ok: true, id } : saved;
+}
 // supprimer une dépense
+export function deleteExpense(id) {
+    const target = finances.data.transactions.find((tx) => tx.id === id);
+    if (!target) return { ok: false, error: 'Dépense introuvable.' };
+    if (target.type !== 'expense') {
+        return { ok: false, error: 'Cette opération n’est pas une dépense.' };
+    }
 
+    finances.data.transactions = finances.data.transactions.filter((tx) => tx.id !== id);
+    return saveFinances();
+}
 // importer données json
 
 // exporter données json

@@ -229,15 +229,12 @@ export function deleteAccount(id) {
 
 // créer une enveloppe
 /**
- * @param {{ name: string, initialAmount?: number, targetAmount?: number | null }} params
+ * @param {{ name: string, targetAmount?: number | null }} params
  * @returns {{ ok: true, id: number } | { ok: false, error: string }}
  */
-export function createEnvelope({ name, initialAmount = 0, targetAmount = null }) {
+export function createEnvelope({ name, targetAmount = null }) {
     const trimmed = String(name).trim();
     if (!trimmed) return { ok: false, error: 'Le nom de l’enveloppe est obligatoire.' };
-    if (!Number.isInteger(initialAmount)) {
-        return { ok: false, error: 'Le montant initial doit être un entier en centimes.' };
-    }
 
     const normalizedTarget = targetAmount === null || targetAmount === 0 ? null : targetAmount;
     if (
@@ -254,7 +251,6 @@ export function createEnvelope({ name, initialAmount = 0, targetAmount = null })
     finances.data.envelopes.push({
         id,
         name: trimmed,
-        initialAmount,
         targetAmount: normalizedTarget
     });
     const saved = saveFinances();
@@ -311,24 +307,20 @@ export function setEnvelopeArchived(id, archived) {
 
 /**
  * @param {number} id
- * @param {{ name: string, initialAmount: number, targetAmount: number | null }} updates
+ * @param {{ name: string, targetAmount: number | null }} updates
  * @returns {{ ok: true } | { ok: false, error: string }}
  */
-export function updateEnvelope(id, { name, initialAmount, targetAmount }) {
+export function updateEnvelope(id, { name, targetAmount }) {
     const env = finances.data.envelopes.find((e) => e.id === id);
     if (!env) return { ok: false, error: 'Enveloppe introuvable.' };
 
     const trimmed = name.trim();
     if (!trimmed) return { ok: false, error: 'Le nom est obligatoire.' };
-    if (!Number.isInteger(initialAmount)) {
-        return { ok: false, error: 'Montant initial invalide.' };
-    }
     if (targetAmount !== null && (!Number.isInteger(targetAmount) || targetAmount <= 0)) {
         return { ok: false, error: "L'objectif doit être strictement positif." };
     }
 
     env.name = trimmed;
-    env.initialAmount = initialAmount;
     env.targetAmount = targetAmount;
     return { ok: true };
 }

@@ -15,7 +15,6 @@
     const accounts = $derived(finances.data.accounts);
 
     let envName = $state('');
-    let envInitial = $state('');
     let envTarget = $state('');
     /** @type {{ type: 'ok' | 'error', text: string } | null} */
     let envFeedback = $state(null);
@@ -23,7 +22,6 @@
     /** @type {number | null} */
     let editingEnvId = $state(null);
     let editEnvName = $state('');
-    let editEnvInitial = $state('');
     let editEnvTarget = $state('');
 
     /**
@@ -54,12 +52,6 @@
         event.preventDefault();
         envFeedback = null;
 
-        const initialCents = parseCentsInput(envInitial, { allowNegative: true });
-        if (initialCents === undefined || initialCents === null) {
-            envFeedback = { type: 'error', text: 'Montant initial invalide (ex. 200 ou 42,50).' };
-            return;
-        }
-
         const rawTarget = parseCentsInput(envTarget, { allowNull: true });
         if (rawTarget === undefined) {
             envFeedback = { type: 'error', text: 'Objectif invalide (ex. 1500, ou vide).' };
@@ -69,13 +61,11 @@
 
         const res = createEnvelope({
             name: envName,
-            initialAmount: initialCents,
             targetAmount: targetCents
         });
 
         if (res.ok) {
             envName = '';
-            envInitial = '';
             envTarget = '';
             envFeedback = { type: 'ok', text: 'Enveloppe ajoutée.' };
         } else {
@@ -95,12 +85,11 @@
     }
 
     /**
-     * @param {{ id: any; name: any; initialAmount: any; targetAmount: any; archived?: boolean; }} env
+     * @param {{ id: any; name: any; targetAmount: any; archived?: boolean; }} env
      */
     function startEditEnvelope(env) {
         editingEnvId = env.id;
         editEnvName = env.name;
-        editEnvInitial = centsToInput(env.initialAmount ?? 0);
         editEnvTarget = centsToInput(env.targetAmount);
         envFeedback = null;
     }
@@ -117,12 +106,6 @@
         event.preventDefault();
         envFeedback = null;
 
-        const initialCents = parseCentsInput(editEnvInitial, { allowNegative: true });
-        if (initialCents === undefined || initialCents === null) {
-            envFeedback = { type: 'error', text: 'Montant initial invalide (ex. 200 ou 42,50).' };
-            return;
-        }
-
         const rawTarget = parseCentsInput(editEnvTarget, { allowNull: true });
         if (rawTarget === undefined) {
             envFeedback = { type: 'error', text: 'Objectif invalide (ex. 1500, ou vide).' };
@@ -132,7 +115,6 @@
 
         const res = updateEnvelope(id, {
             name: editEnvName,
-            initialAmount: initialCents,
             targetAmount: targetCents
         });
 
@@ -187,16 +169,6 @@
                             bind:value={envTarget}
                     />
                 </div>
-                <div class="field">
-                    <label for="env-initial">Montant initial (€)</label>
-                    <input
-                            id="env-initial"
-                            type="text"
-                            inputmode="decimal"
-                            placeholder="0"
-                            bind:value={envInitial}
-                    />
-                </div>
             </div>
             <button type="submit" class="btn-primary">Ajouter</button>
         </form>
@@ -208,7 +180,6 @@
         <div class="rubriques-grid">
             <div class="grid-head">
                 <span>Nom</span>
-                <span class="head">Montant initial</span>
                 <span class="head">Objectif</span>
                 <span class="head">Actions</span>
             </div>
@@ -228,17 +199,6 @@
                                     aria-label="Nom de l'enveloppe"
                                     required
                                     bind:value={editEnvName}
-                            />
-                        </div>
-
-                        <div class="cell-edit">
-                            <span class="mobile-label">Montant initial (€)</span>
-                            <input
-                                    class="inline-input align-right"
-                                    type="text"
-                                    inputmode="decimal"
-                                    aria-label="Montant initial en euros"
-                                    bind:value={editEnvInitial}
                             />
                         </div>
 
@@ -268,11 +228,6 @@
                             {#if isSavings}
                                 <span class="badge-epargne">Épargne</span>
                             {/if}
-                        </div>
-
-                        <div class="cell-num">
-                            <span class="label-edit">Initial :</span>
-                            <span>{formatEuros(env.initialAmount ?? 0)}</span>
                         </div>
 
                         <div class="cell-num">

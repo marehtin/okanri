@@ -187,6 +187,17 @@ export function createAccount({ name, initialAmount = 0 }) {
 
 // mettre à jour le nom d'un compte bancaire
 
+export function createAccount({ id, name }) {
+    const trimmed = String(name).trim();
+    if (!trimmed) return { ok: false, error: 'Le nom du compte est obligatoire.' };
+
+    const account = finances.data.accounts.find((a) => a.id === id);
+    if (!account) return { ok: false, error: "Compte introuvable"};
+
+    account.name = trimmed;
+    return saveFinances();
+}
+
 // supprimer un compte bancaire
 
 // créer une enveloppe

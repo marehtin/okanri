@@ -16,6 +16,18 @@
       "archived": false
     }
   ],
+  "monthlyTransactions": [
+    {
+      "id": 0,
+      "type": "income",
+      "label": "Salaire",
+      "amount": 200000,
+      "day": 25,
+      "accountId": 0,
+      "envelopeId": null,
+      "lastAppliedMonth": null
+    }
+  ],
   "transactions": [
     {
       "id": 0,

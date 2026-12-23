@@ -307,6 +307,33 @@ export function setEnvelopeArchived(id, archived) {
     return { ok: true };
 }
 
+function rebalanceAllocations(changedId, newAllocation) {
+    const others = finances.data.envelopes.filter((e) => !e.archived && e.id !== changedId);
+
+    if (others.length === 0) {
+        if (Math.abs(newAllocation - 100) > 0.01) {
+            return { ok: false, error: 'Une enveloppe unique doit avoir 100 % d’allocation.' };
+        }
+        return { ok: true };
+    }
+
+    const buffer = others.find((e) => e.targetAmount != null && e.targetAmount > 0) ?? others[0];
+    const otherTotal = others.reduce((sum, e) => sum + Number(e.allocation ?? 0), 0);
+    const delta = Number((100 - (otherTotal + newAllocation)).toFixed(2));
+    const nextBufferValue = Number((Number(buffer.allocation ?? 0) + delta).toFixed(2));
+
+    if (nextBufferValue < 0) {
+        return {
+            ok: false,
+            error: `Impossible : il ne reste que ${Number(buffer.allocation ?? 0)} % disponibles sur « ${buffer.name} ».`
+        };
+    }
+
+    buffer.allocation = nextBufferValue;
+    return { ok: true };
+}
+
+
 /**
  * @param {number} id
  * @param {{ name: string, targetAmount: number | null, allocation: number }} updates
@@ -315,6 +342,9 @@ export function setEnvelopeArchived(id, archived) {
 export function updateEnvelope(id, { name, targetAmount, allocation }) {
     const env = finances.data.envelopes.find((e) => e.id === id);
     if (!env) return { ok: false, error: 'Enveloppe introuvable.' };
+
+    const rebalanced = rebalanceAllocations(id, allocation);
+    if (!rebalanced.ok) return rebalanced;
 
     const trimmed = name.trim();
     if (!trimmed) return { ok: false, error: 'Le nom est obligatoire.' };

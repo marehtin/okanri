@@ -2,10 +2,12 @@
 
     import {
         createEnvelope,
-        finances,
+        finances, setEnvelopeArchived,
+        updateEnvelope,
     } from '#lib/calculations/calculations.svelte.js';
     import {
         eurosToCents,
+        formatEuros,
     } from '#lib/calculations/calculations.js';
 
     const activeEnvelopes = $derived(finances.data.envelopes.filter((env) => !env.archived));
@@ -17,6 +19,12 @@
     let envTarget = $state('');
     /** @type {{ type: 'ok' | 'error', text: string } | null} */
     let envFeedback = $state(null);
+
+    /** @type {number | null} */
+    let editingEnvId = $state(null);
+    let editEnvName = $state('');
+    let editEnvInitial = $state('');
+    let editEnvTarget = $state('');
 
     /**
      * Convertit une saisie en euros vers des centimes.
@@ -75,6 +83,81 @@
         }
     }
 
+
+    /**
+     * Formate des centimes pour préremplir un champ texte.
+     * @param {number | null | undefined} cents
+     */
+    function centsToInput(cents) {
+        if (cents == null) return '';
+        const euros = cents / 100;
+        return Number.isInteger(euros) ? String(euros) : euros.toFixed(2).replace('.', ',');
+    }
+
+    /**
+     * @param {{ id: any; name: any; initialAmount: any; targetAmount: any; archived?: boolean; }} env
+     */
+    function startEditEnvelope(env) {
+        editingEnvId = env.id;
+        editEnvName = env.name;
+        editEnvInitial = centsToInput(env.initialAmount ?? 0);
+        editEnvTarget = centsToInput(env.targetAmount);
+        envFeedback = null;
+    }
+
+    function cancelEditEnvelope() {
+        editingEnvId = null;
+    }
+
+    /**
+     * @param {SubmitEvent & { currentTarget: EventTarget & HTMLFormElement; }} event
+     * @param {number} id
+     */
+    function handleSaveEnvelope(event, id) {
+        event.preventDefault();
+        envFeedback = null;
+
+        const initialCents = parseCentsInput(editEnvInitial, { allowNegative: true });
+        if (initialCents === undefined || initialCents === null) {
+            envFeedback = { type: 'error', text: 'Montant initial invalide (ex. 200 ou 42,50).' };
+            return;
+        }
+
+        const rawTarget = parseCentsInput(editEnvTarget, { allowNull: true });
+        if (rawTarget === undefined) {
+            envFeedback = { type: 'error', text: 'Objectif invalide (ex. 1500, ou vide).' };
+            return;
+        }
+        const targetCents = rawTarget === 0 ? null : rawTarget;
+
+        const res = updateEnvelope(id, {
+            name: editEnvName,
+            initialAmount: initialCents,
+            targetAmount: targetCents
+        });
+
+        if (res.ok) {
+            editingEnvId = null;
+            envFeedback = { type: 'ok', text: 'Enveloppe mise à jour.' };
+        } else {
+            envFeedback = { type: 'error', text: res.error };
+        }
+    }
+
+    /**
+     * @param {number | null} id
+     */
+    function handleArchive(id) {
+        envFeedback = null;
+        // @ts-ignore
+        const res = setEnvelopeArchived(id, true);
+        if (res.ok) {
+            if (editingEnvId === id) editingEnvId = null;
+        } else {
+            envFeedback = { type: 'error', text: res.error };
+        }
+    }
+
 </script>
 <svelte:head>
     <title>Répartition — OKANRI</title>
@@ -124,9 +207,102 @@
             </p>
         {/if}
         <div class="rubriques-grid">
-            for each : ajouter une ligne au tableau
-            on peut modifier le nom, le montant initial et l'objectif et on peut archiver avec un bouton
-            label épargne si objectif > 0
+            <div class="grid-head">
+                <span>Nom</span>
+                <span class="head">Montant initial</span>
+                <span class="head">Objectif</span>
+                <span class="head">Actions</span>
+            </div>
+            {#each activeEnvelopes as env (env.id)}
+                {const isSavings = $derived(env.targetAmount != null && env.targetAmount > 0)}
+
+                {#if editingEnvId === env.id}
+                    <form
+                            class="grid-row editing"
+                            onsubmit={(e) => handleSaveEnvelope(e, env.id)}
+                    >
+                        <div class="cell-edit">
+                            <span class="mobile-label">Nom</span>
+                            <input
+                                    class="inline-input"
+                                    type="text"
+                                    aria-label="Nom de l'enveloppe"
+                                    required
+                                    bind:value={editEnvName}
+                            />
+                        </div>
+
+                        <div class="cell-edit">
+                            <span class="mobile-label">Montant initial (€)</span>
+                            <input
+                                    class="inline-input align-right"
+                                    type="text"
+                                    inputmode="decimal"
+                                    aria-label="Montant initial en euros"
+                                    bind:value={editEnvInitial}
+                            />
+                        </div>
+
+                        <div class="cell-edit">
+                            <span class="mobile-label">Objectif (€)</span>
+                            <input
+                                    class="inline-input align-right"
+                                    type="text"
+                                    inputmode="decimal"
+                                    placeholder="Aucun"
+                                    aria-label="Objectif d'épargne en euros"
+                                    bind:value={editEnvTarget}
+                            />
+                        </div>
+
+                        <div class="cell-actions">
+                            <button type="submit" class="btn-primary">Enregistrer</button>
+                            <button type="button" class="btn-secondary" onclick={cancelEditEnvelope}>
+                                Annuler
+                            </button>
+                        </div>
+                    </form>
+                {:else}
+                    <div class="grid-row">
+                        <div class="cell-name">
+                            <span>{env.name}</span>
+                            {#if isSavings}
+                                <span class="badge-epargne">Épargne</span>
+                            {/if}
+                        </div>
+
+                        <div class="cell-num">
+                            <span class="label-edit">Initial :</span>
+                            <span>{formatEuros(env.initialAmount ?? 0)}</span>
+                        </div>
+
+                        <div class="cell-num">
+                            <span class="label-edit">Objectif :</span>
+                            <span>{isSavings ? formatEuros(env.targetAmount) : '—'}</span>
+                        </div>
+
+                        <div class="cell-actions">
+                            <button
+                                    type="button"
+                                    class="btn-secondary"
+                                    onclick={() => startEditEnvelope(env)}
+                            >
+                                Modifier
+                            </button>
+                            <button
+                                    type="button"
+                                    class="btn-archive"
+                                    onclick={() => handleArchive(env.id)}
+                            >
+                                Archiver
+                            </button>
+                        </div>
+                    </div>
+                {/if}
+            {:else}
+                <p class="empty">Aucune enveloppe active.</p>
+            {/each}
+
         </div>
     </div>
 

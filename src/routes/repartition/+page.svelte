@@ -304,6 +304,61 @@
             envFeedback = { type: 'error', text: res.error };
         }
     }
+
+
+    // Base de simulation : somme des gains mensuels récurrents, sinon 1 500 € (en centimes)
+    const recurringIncomeTotal = $derived(
+        (finances.data.monthlyTransactions ?? [])
+            .filter((mt) => mt.type === 'income')
+            .reduce((sum, mt) => sum + mt.amount, 0)
+    );
+
+    const isUsingDefaultBase = $derived(recurringIncomeTotal === 0);
+    const previewBase = $derived(isUsingDefaultBase ? 150000 : recurringIncomeTotal);
+
+    // Calcul de la répartition estimée (montants fixes d'abord, puis %)
+    const allocationPreview = $derived.by(() => {
+        const active = finances.data.envelopes.filter((e) => !e.archived);
+        let remaining = previewBase;
+        const rows = [];
+
+        // 1. Enveloppes à montant fixe
+        for (const env of active) {
+            if (env.fixedAmount != null && env.fixedAmount > 0) {
+                const amount = Math.min(env.fixedAmount, Math.max(0, remaining));
+                remaining -= amount;
+                rows.push({
+                    id: env.id,
+                    name: env.name,
+                    isFixed: true,
+                    isSavings: env.targetAmount != null && env.targetAmount > 0,
+                    percentLabel: `${formatEuros(env.fixedAmount)} fixe`,
+                    amount,
+                    barPct: previewBase > 0 ? (amount / previewBase) * 100 : 0
+                });
+            }
+        }
+
+        // 2. Enveloppes en pourcentage sur le reste
+        const remainderBase = Math.max(0, remaining);
+        for (const env of active) {
+            if (env.fixedAmount == null && Number(env.allocation ?? 0) > 0) {
+                const pct = Number(env.allocation);
+                const amount = Math.round((remainderBase * pct) / 100);
+                rows.push({
+                    id: env.id,
+                    name: env.name,
+                    isFixed: false,
+                    isSavings: env.targetAmount != null && env.targetAmount > 0,
+                    percentLabel: `${pct} %`,
+                    amount,
+                    barPct: previewBase > 0 ? (amount / previewBase) * 100 : 0
+                });
+            }
+        }
+
+        return { rows, remainderBase };
+    });
 </script>
 <svelte:head>
     <title>Répartition — OKANRI</title>
@@ -342,6 +397,47 @@
                 {envFeedback.text}
             </p>
         {/if}
+        <div class="preview-box">
+            <div class="preview-head">
+		<span class="preview-title">
+			Simulation sur <strong>{formatEuros(previewBase)}</strong> / mois
+		</span>
+                <span class="preview-source">
+			{isUsingDefaultBase
+                ? 'Base par défaut (aucun gain récurrent)'
+                : 'D’après vos gains récurrents'}
+		</span>
+            </div>
+
+            {#if allocationPreview.rows.length > 0}
+                <!-- Barre empilée -->
+                <div class="preview-stack" aria-hidden="true">
+                    {#each allocationPreview.rows as row (row.id)}
+                        <div
+                                class={['preview-seg', { fixed: row.isFixed, savings: row.isSavings }]}
+                                style:width={`${row.barPct}%`}
+                                title={`${row.name} : ${formatEuros(row.amount)}`}
+                        ></div>
+                    {/each}
+                </div>
+
+                <!-- Détail par enveloppe -->
+                <ul class="preview-list">
+                    {#each allocationPreview.rows as row (row.id)}
+                        <li class="preview-item">
+					<span class="preview-name">
+						<span class={['dot', { fixed: row.isFixed, savings: row.isSavings }]}></span>
+                        {row.name}
+                        <span class="preview-meta">({row.percentLabel})</span>
+					</span>
+                            <span class="preview-amount">{formatEuros(row.amount)}</span>
+                        </li>
+                    {/each}
+                </ul>
+            {:else}
+                <p class="empty">Aucune allocation active à simuler.</p>
+            {/if}
+        </div>
         <div class="rubriques-grid">
             <div class="grid-head">
                 <span>Nom</span>
@@ -919,6 +1015,113 @@
         outline: none;
         border-color: var(--border-strong);
     }
+
+    .preview-box {
+        display: flex;
+        flex-direction: column;
+        gap: 0.7rem;
+        padding: 0.85rem 1rem;
+        background: var(--bg-surface);
+        border: 1.5px solid var(--border-soft);
+        border-radius: 8px;
+    }
+
+    .preview-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+    }
+
+    .preview-title {
+        font-size: 0.98rem;
+        color: var(--text-primary);
+    }
+
+    .preview-source {
+        font-family: system-ui, sans-serif;
+        font-size: 0.78rem;
+        opacity: 0.7;
+    }
+
+    .preview-stack {
+        display: flex;
+        width: 100%;
+        height: 12px;
+        border-radius: 999px;
+        background: var(--bg-highlight);
+        overflow: hidden;
+        gap: 2px;
+    }
+
+    .preview-seg {
+        height: 100%;
+        background: var(--color-primary);
+        transition: width 0.25s ease;
+    }
+
+    .preview-seg.fixed {
+        background: var(--color-accent);
+    }
+
+    .preview-seg.savings {
+        background: var(--text-accentbis);
+    }
+
+    .preview-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+        gap: 0.4rem 1rem;
+        font-family: system-ui, sans-serif;
+        font-size: 0.88rem;
+    }
+
+    .preview-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .preview-name {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        min-width: 0;
+    }
+
+    .preview-meta {
+        font-size: 0.78rem;
+        opacity: 0.65;
+        white-space: nowrap;
+    }
+
+    .preview-amount {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--color-primary);
+        flex-shrink: 0;
+    }
+
+    .dot.fixed {
+        background: var(--color-accent);
+    }
+
+    .dot.savings {
+        background: var(--text-accentbis);
+    }
+
     @media (max-width: 720px) {
         .tableau {
             padding: 0.9rem 0.75rem;

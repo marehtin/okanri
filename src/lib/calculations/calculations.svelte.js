@@ -219,7 +219,34 @@ export function deleteAccount(id) {
 }
 
 // créer une enveloppe
+export function createEnvelope({ name, initialAmount = 0, targetAmount = null }) {
+    const trimmed = String(name).trim();
+    if (!trimmed) return { ok: false, error: 'Le nom de l’enveloppe est obligatoire.' };
+    if (!Number.isInteger(initialAmount)) {
+        return { ok: false, error: 'Le montant initial doit être un entier en centimes.' };
+    }
 
+    const normalizedTarget = targetAmount === null || targetAmount === 0 ? null : targetAmount;
+    if (
+        normalizedTarget !== null &&
+        (!Number.isInteger(normalizedTarget) || normalizedTarget < 0)
+    ) {
+        return {
+            ok: false,
+            error: 'L’objectif doit être un entier positif en centimes (ou null / 0).'
+        };
+    }
+
+    const id = getNextId(finances.data.envelopes);
+    finances.data.envelopes.push({
+        id,
+        name: trimmed,
+        initialAmount,
+        targetAmount: normalizedTarget
+    });
+    const saved = saveFinances();
+    return saved.ok ? { ok: true, id } : saved;
+}
 // supprimer une enveloppe
 
 // mettre à jour le nom d'une enveloppe

@@ -261,7 +261,7 @@ export function getEnvelopesProgress(data, yearMonth = null){
         let depenses = 0;
 
         for (const trans of data.transactions){
-            const transactionYearMonth = trans.date.slive(0,7);
+            const transactionYearMonth = trans.date.slice(0,7);
             // on ignore les mois d'après
             if (yearMonth && transactionYearMonth > yearMonth) continue;
 

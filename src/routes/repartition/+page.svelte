@@ -326,11 +326,11 @@
                 </div>
 
                 <div class="field">
-                    <label for="env-target">Objectif épargne (€)</label>
+                    <label for="env-target">Objectif (€)</label>
                     <input
                             id="env-target"
                             type="text"
-                            placeholder="Optionnel"
+                            placeholder="Montant à atteindre (Épargne)"
                             bind:value={envTarget}
                     />
                 </div>

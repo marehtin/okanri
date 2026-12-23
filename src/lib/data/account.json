@@ -1,44 +1,11 @@
 {
   "currency": "EUR",
   "accounts": [
-    {
-      "id": 0,
-      "name": "Compte courant",
-      "initialAmount": 0
-    }
   ],
   "envelopes": [
-    {
-      "id": 0,
-      "name": "Loyer",
-      "allocation": null,
-      "fixedAmount": 70000,
-      "targetAmount": null,
-      "archived": false
-    }
   ],
   "monthlyTransactions": [
-    {
-      "id": 0,
-      "type": "income",
-      "label": "Salaire",
-      "amount": 200000,
-      "day": 25,
-      "accountId": 0,
-      "envelopeId": null,
-      "lastAppliedMonth": null
-    }
   ],
   "transactions": [
-    {
-      "id": 0,
-      "monthlyTransactionId": null,
-      "date": "2026-12-02",
-      "type": "expense",
-      "label": "Loyer",
-      "amount": 70000,
-      "accountId": 0,
-      "envelopeId": 0
-    }
   ]
 }

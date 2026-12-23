@@ -442,9 +442,21 @@ function rebalanceAllocations(changedId, newAllocation) {
         }
         return { ok: true };
     }
-    const buffer = others.find((e) => e.targetAmount != null && e.targetAmount > 0) ?? others[0];
+
     const otherTotal = others.reduce((sum, e) => sum + Number(e.allocation ?? 0), 0);
     const delta = Number((100 - (otherTotal + newAllocation)).toFixed(2));
+
+    // Priorité : une épargne avec assez de %, sinon l'enveloppe avec le plus gros %
+    const buffer =
+        others.find(
+            (e) =>
+                e.targetAmount != null &&
+                e.targetAmount > 0 &&
+                Number(e.allocation ?? 0) + delta >= 0
+        ) ??
+        others.find((e) => Number(e.allocation ?? 0) + delta >= 0) ??
+        [...others].sort((a, b) => Number(b.allocation ?? 0) - Number(a.allocation ?? 0))[0];
+
     const nextBufferValue = Number((Number(buffer.allocation ?? 0) + delta).toFixed(2));
 
     if (nextBufferValue < 0) {

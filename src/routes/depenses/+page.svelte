@@ -54,6 +54,13 @@
     const yearMonth = $derived(`${year}-${String(month).padStart(2, '0')}`);
     const accounts = $derived(finances.data.accounts);
     const activeEnvelopes = $derived(finances.data.envelopes.filter((env) => !env.archived));
+    const normalEnvelopes = $derived(
+        activeEnvelopes.filter((env) => !(env.targetAmount != null && env.targetAmount > 0))
+    );
+    const savingsEnvelopes = $derived(
+        activeEnvelopes.filter((env) => env.targetAmount != null && env.targetAmount > 0)
+    );
+
     // @ts-ignore
     const progress = $derived(getEnvelopesProgress(finances.data, yearMonth));
 
@@ -448,68 +455,100 @@
         {/if}
     </form>
 
-    <div class="envelopes-grid">
-        {#each activeEnvelopes as env (env.id)}
-            {@const p = progress[env.id] ?? { disponible: 0, total: 0, pourcentage: 0 }}
-            {@const items = transactionsByEnvelope[env.id] ?? []}
-            <div class="progress">
+    {#snippet envelopeCard(env, isSavings = false)}
+        {@const p = progress[env.id] ?? { disponible: 0, total: 0, pourcentage: 0 }}
+        {@const items = transactionsByEnvelope[env.id] ?? []}
+        {@const goalReached = isSavings && (p.total > 0 ? p.disponible >= p.total : p.pourcentage >= 100)}
+        <div class={['progress', { epargne: isSavings, 'goal-reached': goalReached }]}>
+            <div class="progress-head">
                 <h3>{env.name}</h3>
-                <div class="progress-track">
-
-                    <div
-                            class="progress-bar"
-                            role="progressbar"
-                            aria-valuenow={p.pourcentage}
-                            aria-valuemin="0"
-                            aria-valuemax="100"
-                    >
-                        <div
-                                class={['progress-fill', { negatif: p.disponible < 0 }]}
-                                style:width={`${p.pourcentage}%`}
-                        ></div>
-                    </div>
+                <div class="badges">
+                    {#if goalReached}
+                        <span class="badge-objectif">Objectif atteint</span>
+                    {:else if isSavings}
+                        <span class="badge-epargne">Épargne</span>
+                    {/if}
                 </div>
-
-                <p class={['progress-label', { negatif: p.disponible < 0 }]}>
-                    {formatEuros(p.disponible)} disponibles / {formatEuros(p.total)}
-                </p>
-                {#if items.length === 0}
-                    <p class="empty">Aucune opération ce mois-ci.</p>
-                {:else}
-                    <ul class="tx-list">
-                        {#each items as item (`${item.txId}-${item.type}-${item.isSplit}`)}
-                            <li class="tx-row">
-                                <div class="tx-info">
-								<span class="tx-label">
-									{item.label || (item.type === 'expense' ? 'Dépense' : 'Gain')}
-                                    {#if item.isSplit}
-										<span class="badge-split">Réparti</span>
-									{/if}
-								</span>
-                                    <span class="tx-meta">
-									{formatDate(item.date)} · {item.accountName}
-								</span>
-                                </div>
-
-                                <span class={['tx-amount', { income: item.type === 'income', expense: item.type === 'expense' }]}>
-								{item.type === 'income' ? '+' : '−'} {formatEuros(item.amount)}
-							</span>
-
-                                <button
-                                        type="button"
-                                        class="btn-delete"
-                                        title="Supprimer cette opération"
-                                        onclick={() => handleDeleteTransaction(item.txId)}
-                                >
-                                    ×
-                                </button>
-                            </li>
-                        {/each}
-                    </ul>
-                {/if}
             </div>
-        {/each}
-    </div>
+            <div class="progress-track">
+                <div
+                        class="progress-bar"
+                        role="progressbar"
+                        aria-valuenow={p.pourcentage}
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                >
+                    <div
+                            class={['progress-fill', { negatif: p.disponible < 0, epargne: isSavings }]}
+                            style:width={`${p.pourcentage}%`}
+                    ></div>
+                </div>
+            </div>
+
+            <p class={['progress-label', { negatif: p.disponible < 0 }]}>
+                {formatEuros(p.disponible)} disponibles / {formatEuros(p.total)}
+            </p>
+
+            {#if items.length === 0}
+                <p class="empty">Aucune opération ce mois-ci.</p>
+            {:else}
+                <ul class="tx-list">
+                    {#each items as item (`${item.txId}-${item.type}-${item.isSplit}`)}
+                        <li class="tx-row">
+                            <div class="tx-info">
+                            <span class="tx-label">
+                                {item.label || (item.type === 'expense' ? 'Dépense' : 'Gain')}
+                                {#if item.isSplit}
+                                    <span class="badge-split">Réparti</span>
+                                {/if}
+                            </span>
+                                <span class="tx-meta">
+                                {formatDate(item.date)} · {item.accountName}
+                            </span>
+                            </div>
+
+                            <span class={['tx-amount', { income: item.type === 'income', expense: item.type === 'expense' }]}>
+                            {item.type === 'income' ? '+' : '−'} {formatEuros(item.amount)}
+                        </span>
+
+                            <button
+                                    type="button"
+                                    class="btn-delete"
+                                    title="Supprimer cette opération"
+                                    onclick={() => handleDeleteTransaction(item.txId)}
+                            >
+                                ×
+                            </button>
+                        </li>
+                    {/each}
+                </ul>
+            {/if}
+        </div>
+    {/snippet}
+
+    <!-- Enveloppes normales -->
+    {#if normalEnvelopes.length > 0}
+        <div class="envelopes-group">
+            <h3 class="group-title">Budgets mensuels</h3>
+            <div class="envelopes-grid">
+                {#each normalEnvelopes as env (env.id)}
+                    {@render envelopeCard(env, false)}
+                {/each}
+            </div>
+        </div>
+    {/if}
+
+    <!-- Enveloppes d'épargne -->
+    {#if savingsEnvelopes.length > 0}
+        <div class="envelopes-group">
+            <h3 class="group-title epargne">Épargnes & objectifs</h3>
+            <div class="envelopes-grid">
+                {#each savingsEnvelopes as env (env.id)}
+                    {@render envelopeCard(env, true)}
+                {/each}
+            </div>
+        </div>
+    {/if}
 
     <div class="monthly-section">
         <h3>Transactions mensuelles</h3>
@@ -1090,6 +1129,60 @@
         font-size: 0.8rem;
         font-style: italic;
         color: var(--text-muted);
+    }
+
+    .envelopes-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+        margin-top: 1.25rem;
+    }
+
+    .group-title {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 800;
+        color: var(--text-primary);
+    }
+
+    .progress-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .progress-head h3 {
+        margin: 0;
+    }
+
+    /* Style spécial pour les cartes d'épargne */
+    .badges {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .badge-objectif {
+        padding: 0.12rem 0.5rem;
+        border-radius: 999px;
+        background: var(--text-accent);
+        color: var(--bg-surface);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+    }
+
+    .badge-epargne {
+        padding: 0.12rem 0.5rem;
+        border-radius: 999px;
+        background: var(--text-accent);
+        color: var(--bg-surface);
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
     }
 
     @media (max-width: 960px) {

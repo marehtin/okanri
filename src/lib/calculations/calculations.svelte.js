@@ -484,7 +484,32 @@ export function deleteExpense(id) {
     return saveFinances();
 }
 // importer données json
+export function importJsonText(text) {
+    let parsed;
+    try {
+        parsed = JSON.parse(text);
+    } catch {
+        return { ok: false, error: 'Syntaxe JSON invalide.' };
+    }
+
+    const result = validateFinanceData(parsed);
+    if (!result.ok) return result;
+
+    finances.data = result.data;
+    return saveFinances();
+}
 
 // exporter données json
+export function exportJson() {
+    if (!browser) return;
 
+    const snapshot = $state.snapshot(finances.data);
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `okanri-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+}
 

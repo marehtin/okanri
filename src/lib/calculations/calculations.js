@@ -37,6 +37,24 @@ export function getCurrentYearMonth() {
 }
 
 // Euros -> centimes
+export function eurosToCents(input) {
+    const cleaned = String(input ?? '')
+        .trim()
+        .replace(/\s+/g, '')
+        .replace(',', '.');
+
+    if (!/^-?\d+(\.\d{1,2})?$/.test(cleaned)) {
+        return null;
+    }
+
+    const negative = cleaned.startsWith('-');
+    const unsigned = negative ? cleaned.slice(1) : cleaned;
+    const [euros, decimals = ''] = unsigned.split('.');
+    const cents = Number(euros) * 100 + Number(decimals.padEnd(2, '0'));
+
+    if (cents === 0) return 0;
+    return negative ? -cents : cents;
+}
 
 // Répartitions
 

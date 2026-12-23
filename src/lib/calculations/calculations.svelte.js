@@ -8,6 +8,150 @@ export const finances = $state({
     loaded: false
 });
 
+function validateFinanceData(payload) {
+    if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+        return { ok: false, error: 'Le fichier doit contenir un objet JSON valide.' };
+    }
+
+    if (payload.currency !== undefined && typeof payload.currency !== 'string') {
+        return { ok: false, error: 'Le champ currency doit être une chaîne (ex. "EUR").' };
+    }
+
+    if (
+        !Array.isArray(payload.accounts) ||
+        !Array.isArray(payload.envelopes) ||
+        !Array.isArray(payload.transactions) ||
+        typeof payload.allocations !== 'object' ||
+        payload.allocations === null ||
+        Array.isArray(payload.allocations)
+    ) {
+        return {
+            ok: false,
+            error: 'Les champs accounts, envelopes, allocations et transactions sont requis.'
+        };
+    }
+
+    const accountIds = new Set();
+    for (const acc of payload.accounts) {
+        if (
+            !Number.isInteger(acc?.id) ||
+            acc.id < 0 ||
+            accountIds.has(acc.id) ||
+            typeof acc?.name !== 'string' ||
+            !Number.isInteger(acc?.initialAmount)
+        ) {
+            return { ok: false, error: 'Un compte est invalide ou possède un id en double.' };
+        }
+        accountIds.add(acc.id);
+    }
+
+    const envelopeIds = new Set();
+    for (const env of payload.envelopes) {
+        if (
+            !Number.isInteger(env?.id) ||
+            env.id < 0 ||
+            envelopeIds.has(env.id) ||
+            typeof env?.name !== 'string' ||
+            !Number.isInteger(env?.initialAmount) ||
+            (env.targetAmount !== null &&
+                (!Number.isInteger(env.targetAmount) || env.targetAmount < 0))
+        ) {
+            return { ok: false, error: 'Une enveloppe est invalide ou possède un id en double.' };
+        }
+        envelopeIds.add(env.id);
+    }
+
+    for (const [month, map] of Object.entries(payload.allocations)) {
+        if (
+            !YEAR_MONTH_RE.test(month) ||
+            typeof map !== 'object' ||
+            map === null ||
+            Array.isArray(map)
+        ) {
+            return { ok: false, error: `Répartition invalide pour le mois ${month}.` };
+        }
+
+        for (const [idStr, value] of Object.entries(map)) {
+            if (
+                !INTEGER_KEY_RE.test(idStr) ||
+                !envelopeIds.has(Number(idStr)) ||
+                typeof value !== 'number' ||
+                !Number.isFinite(value) ||
+                value < 0
+            ) {
+                return {
+                    ok: false,
+                    error: `Entrée invalide dans allocations["${month}"] (enveloppe ${idStr}).`
+                };
+            }
+        }
+    }
+
+    const txIds = new Set();
+    for (const tx of payload.transactions) {
+        if (
+            !Number.isInteger(tx?.id) ||
+            tx.id < 0 ||
+            txIds.has(tx.id) ||
+            typeof tx?.date !== 'string' ||
+            !ISO_DATE_RE.test(tx.date) ||
+            !VALID_TX_TYPES.has(tx?.type) ||
+            typeof tx?.label !== 'string' ||
+            !Number.isInteger(tx?.amount) ||
+            tx.amount < 0 ||
+            !accountIds.has(tx?.accountId)
+        ) {
+            return { ok: false, error: `Opération invalide (id : ${tx?.id ?? 'inconnu'}).` };
+        }
+        txIds.add(tx.id);
+
+        if (tx.type === 'expense' && !envelopeIds.has(tx.envelopeId)) {
+            return { ok: false, error: `Enveloppe introuvable sur la dépense id ${tx.id}.` };
+        }
+
+        if (tx.type === 'income') {
+            if (Array.isArray(tx.splits)) {
+                for (const split of tx.splits) {
+                    if (
+                        !envelopeIds.has(split?.envelopeId) ||
+                        !Number.isInteger(split?.amount) ||
+                        split.amount < 0
+                    ) {
+                        return { ok: false, error: `Répartition invalide sur le gain id ${tx.id}.` };
+                    }
+                }
+            } else if (tx.envelopeId !== undefined && tx.envelopeId !== null) {
+                if (!envelopeIds.has(tx.envelopeId)) {
+                    return { ok: false, error: `Enveloppe introuvable sur le gain id ${tx.id}.` };
+                }
+            } else {
+                return {
+                    ok: false,
+                    error: `Le gain id ${tx.id} doit contenir soit splits, soit envelopeId.`
+                };
+            }
+        }
+    }
+
+    return { ok: true, data: payload };
+}
+
+// récupération des données
+export function hydrateFinances() {
+    if (!browser || finances.loaded) return;
+
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+        try {
+            const result = validateFinanceData(JSON.parse(raw));
+            if (result.ok) finances.data = result.data;
+        } catch {
+            // Si le stockage local est illisible, on reste sur account.json
+        }
+    }
+    finances.loaded = true;
+}
+
 export function saveFinances() {
     if (!browser) return { ok: false, error: 'Stockage indisponible côté serveur.' };
     try {

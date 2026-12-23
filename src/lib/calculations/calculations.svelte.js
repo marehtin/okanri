@@ -497,10 +497,15 @@ export function updateEnvelope(id, { name, targetAmount, allocation = null, fixe
     const wasPercent = env.fixedAmount == null;
 
     if (normalizedFixed !== null) {
-        // Cas 1 : passage de % vers montant fixe -> on reverse son ancien % à la tampon
+        // Cas 1 : passage de % vers montant fixe -> on reverse son ancien % à la tampon s'il y en a une
         if (wasPercent && Number(env.allocation ?? 0) > 0) {
-            const rebalanced = rebalanceAllocations(id, 0);
-            if (!rebalanced.ok) return rebalanced;
+            const hasOtherPercent = finances.data.envelopes.some(
+                (e) => !e.archived && e.id !== id && e.fixedAmount == null
+            );
+            if (hasOtherPercent) {
+                const rebalanced = rebalanceAllocations(id, 0);
+                if (!rebalanced.ok) return rebalanced;
+            }
         }
 
         env.name = trimmed;
@@ -825,52 +830,61 @@ export function deleteMonthlyTransaction(id) {
 }
 
 
+/**
+ * Retourne le mois suivant au format 'YYYY-MM'
+ * @param {string} yearMonth
+ */
+function nextYearMonth(yearMonth) {
+    const [y, m] = yearMonth.split('-').map(Number);
+    const d = new Date(y, m, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
 
 export function applyMonthlyTransactionsIfNeeded() {
     const list = finances.data.monthlyTransactions;
     if (!Array.isArray(list) || list.length === 0) return;
 
     const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth() + 1;
-    const currentMonth = `${year}-${String(month).padStart(2, '0')}`;
-    const maxDay = new Date(year, month, 0).getDate();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const todayDay = now.getDate();
 
     let changed = false;
 
     for (const mt of list) {
-        // Déjà appliquée ce mois-ci -> on saute
-        if (mt.lastAppliedMonth === currentMonth) continue;
+        let cursor = mt.lastAppliedMonth ? nextYearMonth(mt.lastAppliedMonth) : currentMonth;
 
-        // Si le jour dépasse la fin du mois (ex. 31 en février), on plafonne
-        const targetDay = Math.min(mt.day, maxDay);
+        while (cursor <= currentMonth) {
+            const [y, m] = cursor.split('-').map(Number);
+            const targetDay = Math.min(mt.day, new Date(y, m, 0).getDate());
 
-        // Si la date prévue n'est pas encore passée ce mois-ci -> on attend
-        if (now.getDate() < targetDay) continue;
+            // On s'arrête si c'est le mois en cours et que le jour n'est pas encore passé
+            if (cursor === currentMonth && todayDay < targetDay) break;
 
-        const date = `${currentMonth}-${String(targetDay).padStart(2, '0')}`;
-        const res =
-            mt.type === 'expense'
-                ? addExpense({
-                    date,
-                    label: mt.label,
-                    amount: mt.amount,
-                    accountId: mt.accountId,
-                    envelopeId: mt.envelopeId,
-                    monthlyTransactionId: mt.id
-                })
-                : addIncome({
-                    date,
-                    label: mt.label,
-                    amount: mt.amount,
-                    accountId: mt.accountId,
-                    envelopeId: mt.envelopeId ?? null,
-                    monthlyTransactionId: mt.id
-                });
+            const date = `${cursor}-${String(targetDay).padStart(2, '0')}`;
+            const res =
+                mt.type === 'expense'
+                    ? addExpense({
+                        date,
+                        label: mt.label,
+                        amount: mt.amount,
+                        accountId: mt.accountId,
+                        envelopeId: mt.envelopeId,
+                        monthlyTransactionId: mt.id
+                    })
+                    : addIncome({
+                        date,
+                        label: mt.label,
+                        amount: mt.amount,
+                        accountId: mt.accountId,
+                        envelopeId: mt.envelopeId ?? null,
+                        monthlyTransactionId: mt.id
+                    });
 
-        if (res.ok) {
-            mt.lastAppliedMonth = currentMonth;
+            if (!res.ok) break;
+
+            mt.lastAppliedMonth = cursor;
             changed = true;
+            cursor = nextYearMonth(cursor);
         }
     }
 

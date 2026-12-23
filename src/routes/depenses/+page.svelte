@@ -1,13 +1,35 @@
 <script>
-    import { finances } from '#lib/calculations/calculations.svelte.js';
+    import {
+        finances,
+        addExpense,
+        addIncome
+    } from '#lib/calculations/calculations.svelte.js';
+    import { eurosToCents } from '#lib/calculations/calculations.js';
 
     const now = new Date();
     const currentYear = now.getFullYear();
+
     let year = $state(now.getFullYear());
     let month = $state(now.getMonth() + 1); // 1 à 12
-    let day = $state(now.getDay());
+
+    const maxDay = $derived(new Date(year, month, 0).getDate());
+    let day = $state(now.getDate());
+    $effect(() => {
+        if (day > maxDay) day = maxDay;
+    });
+
+    let type = $state(0);
+    let typeLabel = ["Dépense", "Gain"];
+    let compte = $state('');
+    let rubrique = $state(''); // '' = répartition auto en mode Gain
+    let label = $state('');
+    let amount = $state('');
+    /** @type {{ type: 'ok' | 'error', text: string } | null} */
+    let feedback = $state(null);
 
     const yearMonth = $derived(`${year}-${String(month).padStart(2, '0')}`);
+    const accounts = $derived(finances.data.accounts);
+    const activeEnvelopes = $derived(finances.data.envelopes.filter((env) => !env.archived));
 
     const firstYear = $derived.by(() => {
         let min = currentYear;
@@ -23,6 +45,61 @@
 
         return min;
     });
+
+    /**
+     * @param {{ preventDefault: () => void; }} event
+     */
+    function handleSubmit(event) {
+        event.preventDefault();
+        feedback = null;
+
+        const cents = eurosToCents(amount);
+        if (cents === null || cents <= 0) {
+            feedback = { type: 'error', text: 'Montant invalide (ex. 42,50).' };
+            return;
+        }
+
+        if (!Number.isInteger(day) || day < 1 || day > maxDay) {
+            feedback = { type: 'error', text: `Jour invalide (1 à ${maxDay}).` };
+            return;
+        }
+
+        if (compte === '') {
+            feedback = { type: 'error', text: 'Aucun compte disponible.' };
+            return;
+        }
+
+        if (type === 0 && rubrique === '') {
+            feedback = { type: 'error', text: 'Aucune rubrique active.' };
+            return;
+        }
+
+        const date = `${yearMonth}-${String(day).padStart(2, '0')}`;
+        const accountId = Number(compte);
+
+        const res =
+            type === 0
+                ? addExpense({ date, label, amount: cents, accountId, envelopeId: Number(rubrique) })
+                : addIncome({
+                    date,
+                    label,
+                    amount: cents,
+                    accountId,
+                    // @ts-ignore
+                    envelopeId: rubrique === '' ? null : Number(rubrique)
+                });
+
+        if (res.ok) {
+            feedback = {
+                type: 'ok',
+                text: type === 0 ? 'Dépense ajoutée.' : 'Gain ajouté.'
+            };
+            label = '';
+            amount = '';
+        } else {
+            feedback = { type: 'error', text: res.error };
+        }
+    }
 
 </script>
 <svelte:head>
@@ -53,6 +130,102 @@
 
         </div>
     </div>
+    <form class="depense" onsubmit={handleSubmit}>
+        <h3>Ajouter {type === 0 ? 'une dépense' : 'un gain'}</h3>
+
+        <div class="depense-grid">
+            <div class="field">
+                <label for="type">Type</label>
+                <select
+                        id="type"
+                        bind:value={type}
+                        aria-label="Sélectionner gain ou dépense"
+                        onchange={() => {
+						if (type === 1) rubrique = '';
+					}}
+                >
+                    <option value={0}>{typeLabel[0]}</option>
+                    <option value={1}>{typeLabel[1]}</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="compte">Compte</label>
+                <select id="compte" bind:value={compte} disabled={accounts.length === 0}>
+                    {#each accounts as acc (acc.id)}
+                        <option value={String(acc.id)}>{acc.name}</option>
+                    {/each}
+                </select>
+            </div>
+
+            <div class="field field-rubrique">
+                <label for="rubrique">Rubrique</label>
+                <select
+                        id="rubrique"
+                        bind:value={rubrique}
+                        disabled={type === 0 && activeEnvelopes.length === 0}
+                >
+                    {#if type === 1}
+                        <option value="">Répartition automatique</option>
+                    {/if}
+                    {#each activeEnvelopes as env (env.id)}
+                        <option value={String(env.id)}>{env.name}</option>
+                    {/each}
+                </select>
+            </div>
+
+            <div class="field field-libelle">
+                <label for="libelle">Libellé</label>
+                <input
+                        id="libelle"
+                        type="text"
+                        placeholder={type === 0 ? 'ex. Courses' : 'ex. Salaire'}
+                        bind:value={label}
+                />
+            </div>
+
+            <div class="field">
+                <label for="montant">Montant (€)</label>
+                <input
+                        id="montant"
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="ex. 42,50"
+                        required
+                        bind:value={amount}
+                />
+            </div>
+
+            <div class="field field-jour">
+                <label for="jour">Jour</label>
+                <input
+                        id="jour"
+                        type="number"
+                        min="1"
+                        max={maxDay}
+                        step="1"
+                        inputmode="numeric"
+                        required
+                        bind:value={day}
+                />
+            </div>
+
+            <button
+                    type="submit"
+                    class="btn-submit"
+                    class:gain={type === 1}
+                    disabled={accounts.length === 0 || (type === 0 && activeEnvelopes.length === 0)}
+            >
+                Ajouter
+            </button>
+        </div>
+
+        {#if feedback}
+            <p class="feedback" class:error={feedback.type === 'error'} role="status">
+                {feedback.text}
+            </p>
+        {/if}
+    </form>
 </div>
 
 <style>

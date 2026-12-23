@@ -387,7 +387,6 @@ export function updateAllocations(yearMonth, allocationMap) {
 export function addIncome({ date, label, amount, accountId, envelopeId = null}){
     // si envelopeId = null alors on réparti, sinon on n'ajoute que dans l'envelope en question
     const trimmed = String(label).trim();
-    if (!trimmed) return { ok: false, error: 'Le libellé est obligatoire.' };
     if (!ISO_DATE_RE.test(date)) return { ok: false, error: 'Date invalide (YYYY-MM-DD).' };
 
     if (!Number.isInteger(amount) || amount <= 0) {
@@ -447,7 +446,6 @@ export function addIncome({ date, label, amount, accountId, envelopeId = null}){
 // effectuer une dépense
 export function addExpense({ date, label, amount, accountId, envelopeId }) {
     const trimmed = String(label).trim();
-    if (!trimmed) return { ok: false, error: 'Le libellé est obligatoire.' };
     if (!ISO_DATE_RE.test(date)) return { ok: false, error: 'Date invalide (YYYY-MM-DD).' };
     if (!Number.isInteger(amount) || amount <= 0) {
         return { ok: false, error: 'Le montant doit être un entier strictement positif (en centimes).' };

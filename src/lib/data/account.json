@@ -11,16 +11,11 @@
     {
       "id": 0,
       "name": "Loyer",
-      "initialAmount": 0,
+      "allocation": 100,
       "targetAmount": null,
       "archived": false
     }
   ],
-  "allocations": {
-    "2026-12": {
-      "0": 100
-    }
-  },
   "transactions": [
     {
       "id": 0,

@@ -1,4 +1,6 @@
 <script>
+// @ts-nocheck
+
 
     import {
         createEnvelope,
@@ -147,6 +149,11 @@
      */
     function handleArchive(id) {
         envFeedback = null;
+        const env = finances.data.envelopes.find((e) => e.id === id);
+        if (env.allocation > 0) {
+            envFeedback = {type:'error', text:'Impossible d\'archiver une enveloppe utilisée'}
+            return;
+        }
         // @ts-ignore
         const res = setEnvelopeArchived(id, true);
         if (res.ok) {

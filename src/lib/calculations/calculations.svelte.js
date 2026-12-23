@@ -415,16 +415,49 @@ export function deleteEnvelope(id) {
     return saveFinances();
 }
 /**
+ * Archive une enveloppe, ou la supprime définitivement si aucune transaction ni
+ * transaction mensuelle n'y est rattachée.
  * @param {number} id
  * @param {boolean} archived
- * @returns {{ ok: true } | { ok: false, error: string }}
+ * @returns {{ ok: true, deleted?: boolean } | { ok: false, error: string }}
  */
 export function setEnvelopeArchived(id, archived) {
     const env = finances.data.envelopes.find((e) => e.id === id);
     if (!env) return { ok: false, error: 'Enveloppe introuvable.' };
 
+    if (archived) {
+        const usedInTx = finances.data.transactions.some((tx) => {
+            if (tx.envelopeId === id) return true;
+            if (Array.isArray(tx.splits)) return tx.splits.some((s) => s.envelopeId === id);
+            return false;
+        });
+
+        const usedInMonthly = (finances.data.monthlyTransactions ?? []).some(
+            (mt) => mt.envelopeId === id
+        );
+
+        // Si aucune transaction ni récurrente n'est liée : on supprime directement
+        if (!usedInTx && !usedInMonthly) {
+            // Si elle était en mode %, on rend son pourcentage à une autre enveloppe active
+            if (env.fixedAmount == null && Number(env.allocation ?? 0) > 0) {
+                const hasOtherPercent = finances.data.envelopes.some(
+                    (e) => !e.archived && e.id !== id && e.fixedAmount == null
+                );
+                if (hasOtherPercent) {
+                    const rebalanced = rebalanceAllocations(id, 0);
+                    if (!rebalanced.ok) return rebalanced;
+                }
+            }
+
+            finances.data.envelopes = finances.data.envelopes.filter((e) => e.id !== id);
+            const saved = saveFinances();
+            return saved.ok ? { ok: true, deleted: true } : saved;
+        }
+    }
+
     env.archived = archived;
-    return saveFinances();
+    const saved = saveFinances();
+    return saved.ok ? { ok: true, deleted: false } : saved;
 }
 
 function rebalanceAllocations(changedId, newAllocation) {

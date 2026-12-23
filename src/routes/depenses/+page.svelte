@@ -48,22 +48,24 @@
 
     .monthButton {
         display: block;
-        width: 100%;
+        flex: 1 1 auto;
         background: var(--color-primary);
-        margin: 0 auto;
-        padding: 0.25rem 0.75rem;
+        margin: 0;
+        padding: 0.25rem 0.5rem;
         border: none;
         border-radius: 5px;
         color: var(--bg-surface);
+        font-family: inherit;
         font-size: 1rem;
         font-weight: 600;
         text-align: center;
         text-decoration: none;
-        transition: width 0.3s ease, background 0.3s ease;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background 0.3s ease;
     }
 
     .monthButton:hover {
-        width: 95%;
         background: var(--color-accent);
     }
 
@@ -75,8 +77,82 @@
         background: var(--text-accentbis);
     }
 
-    @media (max-width: 900px) {
-        .container {
+    @media (max-width: 960px) {
+        .month-selector {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 0.25rem;
+        }
+    }
+
+    @media (max-width: 720px) {
+        .month-selector {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            height: 2.35rem;
+            overflow: visible;
+            z-index: 20;
+        }
+
+        .month-selector:hover,
+        .month-selector:focus-within {
+            filter: drop-shadow(0 6px 12px rgba(43, 44, 80, 0.2));
+        }
+
+        .monthButton {
+            display: none;
+            flex: 0 0 auto;
+            width: 100%;
+            min-height: 2.35rem;
+            padding: 0.45rem 0.9rem;
+            border-radius: 0;
+            border-top: 1px solid rgba(255, 255, 255, 0.16);
+            text-align: left;
+            transition: background 0.2s ease;
+        }
+
+        .monthButton:hover,
+        .monthButton:active {
+            transform: none;
+        }
+
+        .monthButton.selected {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            order: -1;
+            border-top: none;
+            border-radius: 5px;
+        }
+
+        .monthButton.selected::after {
+            content: '▾';
+            font-size: 0.9rem;
+            transition: transform 0.2s ease;
+        }
+
+        .month-selector:hover .monthButton,
+        .month-selector:focus-within .monthButton {
+            display: flex;
+            align-items: center;
+        }
+
+        .month-selector:hover .monthButton.selected,
+        .month-selector:focus-within .monthButton.selected {
+            justify-content: space-between;
+            border-radius: 5px 5px 0 0;
+        }
+
+        .month-selector:hover .monthButton.selected::after,
+        .month-selector:focus-within .monthButton.selected::after {
+            transform: rotate(180deg);
+        }
+
+        .monthButton:last-child:not(.selected),
+        .month-selector:has(.monthButton:last-child.selected) .monthButton:nth-last-child(2) {
+            border-radius: 0 0 5px 5px;
         }
     }
 

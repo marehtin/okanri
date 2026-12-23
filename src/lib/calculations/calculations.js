@@ -137,29 +137,7 @@ function matchesPeriod(date, period) {
     return date.startsWith(String(period));
 }
 
-// Récupérer la balance d'une envelope
-export function getEnvelopeBalance(data, envelopeId) {
-    const envelope = data.envelopes.find((env) => env.id === envelopeId);
-    if (!envelope) return 0;
 
-    let balance = envelope.initialAmount ?? 0;
-
-    for (const trans of data.transactions) {
-        if (trans.type === 'expense' && tx.envelopeId === envelopeId) {
-            balance -= trans.amount;
-        } else if (trans.type === 'income') {
-            if (Array.isArray(trans.splits)) {
-                for (const split of trans.splits) {
-                    if (split.envelopeId === envelopeId) balance += split.amount;
-                }
-            } else if (trans.envelopeId === envelopeId) {
-                balance += trans.amount;
-            }
-        }
-    }
-
-    return balance;
-}
 // Récupérer les dépenses dune envelope
 export function getEnvelopeExpenses(data, envelopeId, period = null) {
     let total = 0;

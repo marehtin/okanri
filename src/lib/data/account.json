@@ -11,7 +11,7 @@
     {
       "id": 0,
       "name": "Loyer",
-      "allocation": 100,
+      "allocation": null,
       "fixedAmount": 70000,
       "targetAmount": null,
       "archived": false

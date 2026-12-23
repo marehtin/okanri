@@ -228,6 +228,10 @@ export function deleteAccount(id) {
 }
 
 // créer une enveloppe
+/**
+ * @param {{ name: string, initialAmount?: number, targetAmount?: number | null }} params
+ * @returns {{ ok: true, id: number } | { ok: false, error: string }}
+ */
 export function createEnvelope({ name, initialAmount = 0, targetAmount = null }) {
     const trimmed = String(name).trim();
     if (!trimmed) return { ok: false, error: 'Le nom de l’enveloppe est obligatoire.' };

@@ -1,5 +1,8 @@
 import defaultData from '#lib/data/account.json';
 import { browser } from '$app/env';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 
 import {
     splitAmountByPercentages,
@@ -382,6 +385,11 @@ export function deleteEnvelope(id) {
             error: 'Passez d’abord cette enveloppe à 0 % avant de la supprimer.'
         };
     }
+    const usedInTx = finances.data.transactions.some((tx) => {
+        if (tx.envelopeId === id) return true;
+        if (Array.isArray(tx.splits)) return tx.splits.some((s) => s.envelopeId === id);
+        return false;
+    });
     if (usedInTx) {
         return {
             ok: false,
@@ -416,7 +424,7 @@ export function setEnvelopeArchived(id, archived) {
     if (!env) return { ok: false, error: 'Enveloppe introuvable.' };
 
     env.archived = archived;
-    return { ok: true };
+    return saveFinances();
 }
 
 function rebalanceAllocations(changedId, newAllocation) {
@@ -637,7 +645,8 @@ export function addIncome({ date, label, amount, accountId, envelopeId = null, m
             label: trimmed,
             amount,
             accountId,
-            splits
+            splits,
+            ...(monthlyTransactionId !== null ? { monthlyTransactionId } : {})
         });
     }
 
@@ -894,16 +903,47 @@ export function importJsonText(text) {
 }
 
 // exporter données json
-export function exportJson() {
+export async function exportJson() {
     if (!browser) return;
 
     const snapshot = $state.snapshot(finances.data);
-    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const payload = {
+        ...snapshot,
+        monthlyTransactions: snapshot.monthlyTransactions ?? []
+    };
+    const jsonString = JSON.stringify(payload, null, 2);
+    const fileName = `okanri-${new Date().toISOString().slice(0, 10)}.json`;
+
+    // Sur Android / iOS (app Capacitor)
+    if (Capacitor.isNativePlatform()) {
+        try {
+            const saved = await Filesystem.writeFile({
+                path: fileName,
+                data: jsonString,
+                directory: Directory.Cache,
+                encoding: Encoding.UTF8
+            });
+
+            await Share.share({
+                title: 'Export Okanri',
+                text: 'Sauvegarde JSON de mes données Okanri',
+                url: saved.uri,
+                dialogTitle: 'Exporter les données Okanri'
+            });
+            return { ok: true };
+        } catch (err) {
+            return { ok: false, error: "Impossible d'exporter le fichier sur l'appareil." };
+        }
+    }
+
+    // Sur PC (navigateur web classique)
+    const blob = new Blob([jsonString], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `okanri-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = fileName;
     link.click();
     URL.revokeObjectURL(url);
+    return { ok: true };
 }
 

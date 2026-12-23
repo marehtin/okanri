@@ -252,7 +252,7 @@ export function getTotalSavings(data, period = null) {
 }
 
 // récupérer le progrès d'une enveloppe
-export function getEnvelopeProgress(data, yearMonth = null){
+export function getEnvelopesProgress(data, yearMonth = null){
     const progress = {};
 
     for (const env of data.envelopes){

@@ -71,7 +71,7 @@
         const res = createEnvelope({
             name: envName,
             targetAmount: targetCents,
-            allocation: alloc
+            allocation: 0
         });
 
         if (res.ok) {
@@ -183,16 +183,7 @@
                             bind:value={envName}
                     />
                 </div>
-                <div class="field">
-                    <label for="env-target">Allocation</label>
-                    <input
-                            id="env-target"
-                            type="text"
-                            placeholder="Optionnel"
-                            required
-                            bind:value={envAllocation}
-                    />
-                </div>
+
                 <div class="field">
                     <label for="env-target">Objectif épargne (€)</label>
                     <input
@@ -371,7 +362,7 @@
 
     .add-rubrique-grid {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(2, 1fr);
         gap: 0.25rem;
     }
 

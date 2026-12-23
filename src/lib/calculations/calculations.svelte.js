@@ -338,6 +338,41 @@ export function updateEnvelopeTarget(id, targetAmount) {
 }
 // mettre à jour les allocations
 
+export function updateAllocations(yearMonth, allocationMap) {
+    if (!YEAR_MONTH_RE.test(yearMonth)) {
+        return { ok: false, error: 'Mois invalide (format attendu : YYYY-MM).' };
+    }
+    if (typeof allocationMap !== 'object' || allocationMap === null || Array.isArray(allocationMap)) {
+        return { ok: false, error: 'Format des allocations invalide.' };
+    }
+
+    const envelopeIds = new Set(finances.data.envelopes.map((e) => e.id));
+    const cleaned = {};
+    let total = 0;
+
+    for (const [idStr, rawValue] of Object.entries(allocationMap)) {
+        if (!INTEGER_KEY_RE.test(idStr) || !envelopeIds.has(Number(idStr))) {
+            return { ok: false, error: `Enveloppe inconnue : ${idStr}.` };
+        }
+        const pct = Number(rawValue);
+        if (!Number.isFinite(pct) || pct < 0) {
+            return { ok: false, error: `Pourcentage invalide pour l’enveloppe ${idStr}.` };
+        }
+        cleaned[idStr] = pct;
+        total += pct;
+    }
+
+    if (Math.abs(total - 100) > 0.01) {
+        return {
+            ok: false,
+            error: `La somme doit faire 100 % (actuellement ${Number(total.toFixed(2))} %).`
+        };
+    }
+
+    finances.data.allocations[yearMonth] = cleaned;
+    return saveFinances();
+}
+
 // ajouter un gain global
 // ajouter un gain dans une enveloppe (une fonction pour les deux)
 

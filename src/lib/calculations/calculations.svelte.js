@@ -415,8 +415,8 @@ export function deleteEnvelope(id) {
     return saveFinances();
 }
 /**
- * Archive une enveloppe, ou la supprime définitivement si aucune transaction ni
- * transaction mensuelle n'y est rattachée.
+ * Archive une enveloppe (en passant son allocation à 0 % et en redistribuant),
+ * ou la supprime définitivement si aucune transaction ni transaction mensuelle n'y est rattachée.
  * @param {number} id
  * @param {boolean} archived
  * @returns {{ ok: true, deleted?: boolean } | { ok: false, error: string }}
@@ -426,6 +426,19 @@ export function setEnvelopeArchived(id, archived) {
     if (!env) return { ok: false, error: 'Enveloppe introuvable.' };
 
     if (archived) {
+        // 1. Si l'enveloppe est en mode %, on redistribue son pourcentage et on la passe à 0 %
+        if (env.fixedAmount == null && Number(env.allocation ?? 0) > 0) {
+            const hasOtherPercent = finances.data.envelopes.some(
+                (e) => !e.archived && e.id !== id && e.fixedAmount == null
+            );
+            if (hasOtherPercent) {
+                const rebalanced = rebalanceAllocations(id, 0);
+                if (!rebalanced.ok) return rebalanced;
+            }
+            env.allocation = 0;
+        }
+
+        // 2. Vérifie si elle est vide ou utilisée
         const usedInTx = finances.data.transactions.some((tx) => {
             if (tx.envelopeId === id) return true;
             if (Array.isArray(tx.splits)) return tx.splits.some((s) => s.envelopeId === id);
@@ -436,25 +449,15 @@ export function setEnvelopeArchived(id, archived) {
             (mt) => mt.envelopeId === id
         );
 
-        // Si aucune transaction ni récurrente n'est liée : on supprime directement
+        // Vide -> suppression définitive
         if (!usedInTx && !usedInMonthly) {
-            // Si elle était en mode %, on rend son pourcentage à une autre enveloppe active
-            if (env.fixedAmount == null && Number(env.allocation ?? 0) > 0) {
-                const hasOtherPercent = finances.data.envelopes.some(
-                    (e) => !e.archived && e.id !== id && e.fixedAmount == null
-                );
-                if (hasOtherPercent) {
-                    const rebalanced = rebalanceAllocations(id, 0);
-                    if (!rebalanced.ok) return rebalanced;
-                }
-            }
-
             finances.data.envelopes = finances.data.envelopes.filter((e) => e.id !== id);
             const saved = saveFinances();
             return saved.ok ? { ok: true, deleted: true } : saved;
         }
     }
 
+    // Utilisée -> simple archivage (ou désarchivage si archived === false)
     env.archived = archived;
     const saved = saveFinances();
     return saved.ok ? { ok: true, deleted: false } : saved;

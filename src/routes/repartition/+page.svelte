@@ -206,15 +206,14 @@
      */
     function handleArchive(id) {
         envFeedback = null;
-        const env = finances.data.envelopes.find((e) => e.id === id);
-        if (env.allocation > 0) {
-            envFeedback = {type:'error', text:'Impossible d\'archiver une enveloppe utilisée'}
-            return;
-        }
         // @ts-ignore
         const res = setEnvelopeArchived(id, true);
         if (res.ok) {
             if (editingEnvId === id) editingEnvId = null;
+            envFeedback = {
+                type: 'ok',
+                text: res.deleted ? 'Enveloppe vide supprimée.' : 'Enveloppe archivée.'
+            };
         } else {
             envFeedback = { type: 'error', text: res.error };
         }

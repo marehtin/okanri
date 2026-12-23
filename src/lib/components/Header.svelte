@@ -54,18 +54,17 @@
 		background: var(--bg-header);
 		border-bottom: 1px solid var(--color-accent);
 		color: var(--bg-surface);
-		padding-left: 2.5rem;
-		padding-right: 2.5rem;
+		padding-left: 3.5rem;
+		padding-right: 3.5rem;
 	}
 
 	.header-inner {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 2rem;
+		justify-content: flex-end;
+		gap: 2.5rem;
 		padding: 0.5rem;
 	}
-
 	nav a {
 		color: var(--bg-surface);
 		font-size: 1.05rem;

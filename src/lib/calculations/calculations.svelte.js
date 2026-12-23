@@ -304,6 +304,14 @@ export function createEnvelope({
 
     const id = getNextId(finances.data.envelopes);
 
+    const others = finances.data.envelopes.filter(
+        (e) => !e.archived && e.id !== id && e.fixedAmount == null
+    );
+
+    if (others.length === 0) {
+        allocation = 100;
+    }
+
     if (normalizedFixed !== null) {
         // Mode montant fixe : on ne touche pas aux pourcentages
         finances.data.envelopes.push({

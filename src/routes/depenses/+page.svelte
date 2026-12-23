@@ -313,6 +313,7 @@
                 <input
                         id="libelle"
                         type="text"
+                        required
                         placeholder={type === 0 ? 'ex. Courses' : 'ex. Salaire'}
                         bind:value={label}
                 />

@@ -1,4 +1,52 @@
 <script>
+    import { finances } from '#lib/calculations/calculations.svelte.js';
+    import {
+        // @ts-ignore
+        formatEuros,
+        getCurrentYearMonth,
+        getTotalBalance,
+        getTotalExpenses,
+        getTotalIncome,
+        getTotalSavings,
+        // @ts-ignore
+        getEnvelopeExpenses,
+        // @ts-ignore
+        montantToPercent
+    } from '#lib/calculations/calculations.js';
+
+    const annee = getCurrentYearMonth().slice(0, 4);
+
+    // @ts-ignore
+    const monthLabels = [
+        'Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
+        'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'
+    ];
+
+    const compactEuroFormatter = new Intl.NumberFormat('fr-FR', {
+        style: 'currency',
+        currency: 'EUR',
+        maximumFractionDigits: 0
+    });
+
+    /**
+     * @param {number} cents
+     */
+    // @ts-ignore
+    function formatCompactEuros(cents) {
+        return compactEuroFormatter.format(cents / 100);
+    }
+
+    // --- Chiffres clés ---
+    // @ts-ignore
+    const solde = $derived(getTotalBalance(finances.data));
+    // @ts-ignore
+    const depenses = $derived(getTotalExpenses(finances.data, annee));
+    // @ts-ignore
+    const gains = $derived(getTotalIncome(finances.data, annee));
+    // @ts-ignore
+    const epargne = $derived(getTotalSavings(finances.data, annee));
+
+
 </script>
 <svelte:head>
     <title>Accueil — OKANRI</title>
@@ -7,7 +55,9 @@
     <section class="gauche">
         <div class="solde">
             <p class="label-solde">Vous avez</p>
-            <p class="montant-solde">1,000,000.00 €</p>
+            <p class="montant-solde" class:negatif={solde < 0}>
+                {formatEuros(solde)}
+            </p>
         </div>
         <a href="/depenses" class="bouton">Nouvelle dépense</a>
         <div class="bilan">
@@ -15,15 +65,15 @@
             <div class="card-grid">
                 <article class="card">
                     <h3 class="card-title">Dépenses</h3>
-                    <p class="card-content">1,000 €</p>
+                    <p class="card-content">{formatEuros(depenses)}</p>
                 </article>
                 <article class="card">
                     <h3 class="card-title">Gains</h3>
-                    <p class="card-content">1,000 €</p>
+                    <p class="card-content">{formatEuros(gains)}</p>
                 </article>
                 <article class="card">
                     <h3 class="card-title">Épargne</h3>
-                    <p class="card-content">1,000 €</p>
+                    <p class="card-content">{formatEuros(epargne)}</p>
                 </article>
             </div>
         </div>

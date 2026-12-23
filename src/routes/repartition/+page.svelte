@@ -417,7 +417,7 @@
                         <div class="cell-num">
                             <span class="label-edit">Allocation :</span>
                             {#if env.fixedAmount != null && env.fixedAmount > 0}
-                                <span>{formatEuros(env.fixedAmount)} / mois</span>
+                                <span>{formatEuros(env.fixedAmount)}</span>
                             {:else}
                                 <span>{env.allocation ?? 0} %</span>
                             {/if}

@@ -284,6 +284,26 @@ export function deleteEnvelope(id) {
     return saveFinances();
 }
 
+export function archiveEnvelope(id) {
+    if (!finances.data.envelopes.some((e) => e.id === id)) {
+        return { ok: false, error: 'Enveloppe introuvable.' };
+    }
+
+    const key = String(id);
+    const usedInAlloc = Object.values(finances.data.allocations).some(
+        (map) => Number(map[key] ?? 0) > 0
+    );
+    if (usedInAlloc) {
+        return {
+            ok: false,
+            error: 'Passez d’abord cette enveloppe à 0 % dans vos allocations mensuelles.'
+        };
+    }
+    const envelope = finances.data.envelopes.find((a) => a.id === id);
+    envelope.archived = !envelope.archived; //archiver / désarchiver
+    return saveFinances();
+}
+
 // mettre à jour le nom d'une enveloppe
 
 // mettre à jour l'objectif de montant d'une enveloppe (>0 implique plan d'épargne)

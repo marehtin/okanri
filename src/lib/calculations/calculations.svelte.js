@@ -196,7 +196,7 @@ export function createAccount({ name, initialAmount = 0 }) {
 
 // mettre à jour le nom d'un compte bancaire
 
-export function createAccount({ id, name }) {
+export function updateAccountName({ id, name }) {
     const trimmed = String(name).trim();
     if (!trimmed) return { ok: false, error: 'Le nom du compte est obligatoire.' };
 

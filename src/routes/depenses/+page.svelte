@@ -1,7 +1,28 @@
 <script>
+    import { finances } from '#lib/calculations/calculations.svelte.js';
+
     const now = new Date();
+    const currentYear = now.getFullYear();
     let year = $state(now.getFullYear());
     let month = $state(now.getMonth() + 1); // 1 à 12
+    let day = $state(now.getDay());
+
+    const yearMonth = $derived(`${year}-${String(month).padStart(2, '0')}`);
+
+    const firstYear = $derived.by(() => {
+        let min = currentYear;
+
+        for (const tx of finances.data.transactions) {
+            const y = Number(tx.date.slice(0, 4));
+            if (Number.isInteger(y) && y > 0 && y < min) min = y;
+        }
+        for (const ym of Object.keys(finances.data.allocations)) {
+            const y = Number(ym.slice(0, 4));
+            if (Number.isInteger(y) && y > 0 && y < min) min = y;
+        }
+
+        return min;
+    });
 
 </script>
 <svelte:head>
@@ -10,7 +31,11 @@
 <div class="container">
     <div class="date-selector">
         <div class="year-selector">
-           2026
+            <select bind:value={year} aria-label="Sélectionner l'année">
+                {#each Array.from({ length: currentYear - firstYear + 1 }, (_, i) => currentYear - i) as y (y)}
+                    <option value={y}>{y}</option>
+                {/each}
+            </select>
         </div>
         <div class="month-selector">
             <button class="monthButton" class:selected={month===1} onclick={() => (month = 1)}>Janvier</button>
@@ -39,6 +64,41 @@
     .date-selector {
         display: grid;
     }
+
+    .year-selector {
+        display: flex;
+        justify-content: flex-end;
+    }
+
+    .year-selector select {
+        background: var(--color-primary);
+        color: var(--bg-surface);
+        border: none;
+        border-radius: 10px;
+        padding: 0.45rem 1rem;
+        font-family: inherit;
+        font-size: 1.35rem;
+        font-weight: 700;
+        cursor: pointer;
+        margin: 1rem;
+    }
+
+    .year-selector select:hover,
+    .year-selector select:focus {
+        background: var(--color-accent);
+        outline: none;
+    }
+
+    .year-selector select option {
+        background: var(--color-primary);
+        color: var(--bg-surface);
+    }
+
+    .year-selector select option:checked {
+        background: var(--text-accentbis);
+        color: var(--bg-surface);
+    }
+
 
     .month-selector {
         display: flex;
@@ -94,6 +154,10 @@
             height: 2.35rem;
             overflow: visible;
             z-index: 20;
+        }
+
+        .year-selector {
+            margin: 1rem auto;
         }
 
         .month-selector:hover,

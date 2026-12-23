@@ -210,16 +210,16 @@
                 />
             </div>
 
-            <button
-                    type="submit"
-                    class="btn-submit"
-                    class:gain={type === 1}
-                    disabled={accounts.length === 0 || (type === 0 && activeEnvelopes.length === 0)}
-            >
-                Ajouter
-            </button>
         </div>
 
+        <button
+                type="submit"
+                class="btn-submit"
+                class:gain={type === 1}
+                disabled={accounts.length === 0 || (type === 0 && activeEnvelopes.length === 0)}
+        >
+            Ajouter
+        </button>
         {#if feedback}
             <p class="feedback" class:error={feedback.type === 'error'} role="status">
                 {feedback.text}
@@ -310,15 +310,118 @@
         background: var(--text-accentbis);
     }
 
+    .depense{
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-highlight);
+        border-radius: 8px;
+        margin: 1rem auto;
+        padding: 1rem;
+        justify-content: center;
+        gap: 1.25rem;
+    }
+
+    .depense-grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        text-align: center;
+        gap: 0.75rem;
+    }
+
+    .field label {
+        font-family: 'Jura', system-ui, sans-serif;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .field input,
+    .field select {
+        width: 100%;
+        height: 2.35rem;
+        padding: 0.35rem 0.55rem;
+        border: 1.5px solid var(--border-soft);
+        border-radius: 6px;
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        font-family: system-ui, sans-serif;
+        font-size: 0.92rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .field input:focus,
+    .field select:focus {
+        outline: none;
+        border-color: var(--border-strong);
+    }
+
+    .field-jour input {
+        text-align: center;
+    }
+
+    .btn-submit {
+        height: 2.35rem;
+        padding: 0 1.1rem;
+        border: none;
+        border-radius: 6px;
+        background: var(--color-primary);
+        color: var(--bg-surface);
+        font-family: 'Jura', system-ui, sans-serif;
+        font-size: 1rem;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background 0.2s ease, opacity 0.2s ease;
+    }
+
+    .btn-submit:hover:not(:disabled) {
+        background: var(--color-accent);
+    }
+
+    .btn-submit.gain:hover:not(:disabled) {
+        background: var(--text-accentbis);
+    }
+
+    .btn-submit:active:not(:disabled) {
+        transform: scale(0.97);
+    }
+
+    .btn-submit:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    .feedback {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--text-accentbis);
+    }
+
+    .feedback.error {
+        color: var(--text-accent);
+    }
+
     @media (max-width: 960px) {
         .month-selector {
             display: grid;
             grid-template-columns: repeat(6, minmax(0, 1fr));
             gap: 0.25rem;
         }
+
+        .depense-grid{
+            grid-template-columns: repeat(3, 1fr);
+        }
     }
 
     @media (max-width: 720px) {
+
+
+        .depense-grid{
+            grid-template-columns: 1fr;
+        }
+
         .month-selector {
             position: relative;
             display: flex;

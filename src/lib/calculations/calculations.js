@@ -234,7 +234,7 @@ export function getEnvelopesProgress(data, yearMonth = null) {
     const progress = {};
 
     for (const env of data.envelopes) {
-        let before = env.initialAmount ?? 0;
+        let before = 0;
         let gains = 0;
         let depenses = 0;
 

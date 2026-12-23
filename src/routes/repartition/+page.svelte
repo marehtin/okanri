@@ -919,21 +919,126 @@
         outline: none;
         border-color: var(--border-strong);
     }
-
     @media (max-width: 720px) {
-        .cell-actions {
-            display: grid;
-            grid-template-columns: 100%;
+        .tableau {
+            padding: 0.9rem 0.75rem;
         }
-        .rubriques-grid .grid-head,
+
+        /* Formulaires en pile verticale */
+        .add-rubrique-grid,
+        .add-compte {
+            grid-template-columns: 1fr;
+            gap: 0.6rem;
+        }
+
+        /* On cache les en-têtes de colonnes sur mobile */
+        .grid-head {
+            display: none;
+        }
+
+        /* Chaque ligne devient une carte verticale propre */
         .rubriques-grid .grid-row,
-        .archives-grid .grid-head,
+        .comptes-grid .grid-row,
         .archives-grid .grid-row {
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: 1fr auto;
+            gap: 0.45rem 0.75rem;
+            padding: 0.75rem;
         }
-        .comptes-grid .grid-head,
-        .comptes-grid .grid-row {
-            grid-template-columns: 1.5fr 1fr 1fr;
+
+        /* Le nom + badge prennent toute la largeur en haut */
+        .cell-name {
+            grid-column: 1 / -1;
+            flex-direction: row;
+            align-items: center;
+        }
+
+        /* Les montants s'alignent proprement à gauche/droite */
+        .cell-num {
+            justify-content: flex-start;
+            font-size: 0.92rem;
+        }
+
+        /* Les boutons prennent toute la largeur en bas, côte à côte */
+        .cell-actions {
+            grid-column: 1 / -1;
+            display: flex;
+            width: 100%;
+            gap: 0.5rem;
+            margin-top: 0.25rem;
+        }
+
+        .cell-actions button {
+            flex: 1;
+            padding: 0 0.5rem;
+            font-size: 0.88rem;
+        }
+    }
+
+    @media (max-width: 480px) {
+        :global(*),
+        :global(*::before),
+        :global(*::after) {
+            box-sizing: border-box;
+        }
+
+        :global(main) {
+            padding: 0.75rem 0.5rem !important;
+        }
+
+        section {
+            padding: 0.75rem !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+        }
+
+        h2 {
+            font-size: 1.25rem;
+        }
+
+        /* Tous les formulaires en pile verticale 100% largeur */
+        form,
+        .form-grid,
+        .form-row {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 0.6rem !important;
+        }
+
+        input,
+        select,
+        button {
+            max-width: 100%;
+            min-width: 0;
+        }
+
+        /* Toutes les lignes de liste en colonne compacte */
+        .list-row,
+        .envelope-row,
+        .account-row,
+        .monthly-row {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 0.4rem !important;
+            padding: 0.65rem !important;
+        }
+
+        /* Les boutons d'action côte à côte mais plus petits */
+        .actions,
+        .row-actions {
+            display: flex !important;
+            flex-direction: row !important;
+            gap: 0.4rem !important;
+            width: 100% !important;
+        }
+
+        .actions button,
+        .row-actions button {
+            flex: 1;
+            padding: 0.45rem 0.5rem;
+            font-size: 0.85rem;
+            white-space: nowrap;
         }
     }
 

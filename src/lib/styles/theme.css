@@ -37,3 +37,8 @@ body {
     background: var(--bg-page);
     color: var(--text-primary);
 }
+
+:global(html, body) {
+    overflow-x: hidden;
+    max-width: 100vw;
+}

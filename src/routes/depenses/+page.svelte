@@ -1,10 +1,14 @@
 <script>
+// @ts-nocheck
+
     import {
         finances,
         addExpense,
         addIncome
     } from '#lib/calculations/calculations.svelte.js';
-    import { eurosToCents } from '#lib/calculations/calculations.js';
+    import { eurosToCents,
+        formatEuros,
+        getEnvelopesProgress} from '#lib/calculations/calculations.js';
 
     const now = new Date();
     const currentYear = now.getFullYear();
@@ -30,7 +34,8 @@
     const yearMonth = $derived(`${year}-${String(month).padStart(2, '0')}`);
     const accounts = $derived(finances.data.accounts);
     const activeEnvelopes = $derived(finances.data.envelopes.filter((env) => !env.archived));
-
+    // @ts-ignore
+    const progress = $derived(getEnvelopesProgress(finances.data, yearMonth));
     const firstYear = $derived.by(() => {
         let min = currentYear;
 
@@ -226,6 +231,28 @@
             </p>
         {/if}
     </form>
+
+    <div class="envelopes-grid">
+        {#each activeEnvelopes as env (env.id)}
+            {@const p = progress[env.id] ?? { disponible: 0, total: 0, pourcentage: 0 }}
+            <div class="envelope">
+                <h3>{env.name}</h3>
+                <div class="progress-track">
+
+                    <div class="progress-bar" role="progressbar" aria-valuenow={p.pourcentage} aria-valuemin="0" aria-valuemax=100>
+                        <div
+                                class={['progress-fill', { negatif: p.disponible < 0 }]}
+                                style="width: {p.pourcentage}%"
+                        ></div>
+                    </div>
+                    <p class={['progress-label', { negatif: p.disponible < 0 }]}>
+                        {formatEuros(p.disponible)} disponibles / {formatEuros(p.total)}
+                    </p>
+                </div>
+            </div>
+        {/each}
+    </div>
+
 </div>
 
 <style>

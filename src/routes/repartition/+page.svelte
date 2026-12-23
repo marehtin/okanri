@@ -604,4 +604,17 @@
         transform: scale(0.97);
     }
 
+    @media (max-width: 720px) {
+        .cell-actions {
+            display: grid;
+            grid-template-columns: 100%;
+        }
+        .rubriques-grid .grid-head,
+        .rubriques-grid .grid-row,
+        .archives-grid .grid-head,
+        .archives-grid .grid-row {
+            grid-template-columns: repeat(4, 1fr);
+        }
+    }
+
 </style>

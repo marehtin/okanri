@@ -235,20 +235,27 @@
     <div class="envelopes-grid">
         {#each activeEnvelopes as env (env.id)}
             {@const p = progress[env.id] ?? { disponible: 0, total: 0, pourcentage: 0 }}
-            <div class="envelope">
+            <div class="progress">
                 <h3>{env.name}</h3>
                 <div class="progress-track">
 
-                    <div class="progress-bar" role="progressbar" aria-valuenow={p.pourcentage} aria-valuemin="0" aria-valuemax=100>
+                    <div
+                            class="progress-bar"
+                            role="progressbar"
+                            aria-valuenow={p.pourcentage}
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                    >
                         <div
                                 class={['progress-fill', { negatif: p.disponible < 0 }]}
-                                style="width: {p.pourcentage}%"
+                                style:width={`${p.pourcentage}%`}
                         ></div>
                     </div>
-                    <p class={['progress-label', { negatif: p.disponible < 0 }]}>
-                        {formatEuros(p.disponible)} disponibles / {formatEuros(p.total)}
-                    </p>
                 </div>
+
+                <p class={['progress-label', { negatif: p.disponible < 0 }]}>
+                    {formatEuros(p.disponible)} disponibles / {formatEuros(p.total)}
+                </p>
             </div>
         {/each}
     </div>
@@ -427,6 +434,46 @@
     }
 
     .feedback.error {
+        color: var(--text-accent);
+    }
+
+    .progress {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        background: var(--bg-highlight);
+        padding: 0.75rem;
+        border-radius: 8px;
+
+    }
+
+    .progress-bar {
+        width: 100%;
+        height: 12px;
+        background: var(--bg-surface);
+        border-radius: 999px;
+        overflow: hidden;
+    }
+
+    .progress-fill {
+        height: 100%;
+        background: var(--color-accent);
+        border-radius: 999px;
+        transition: width 0.25s ease;
+    }
+
+    .progress-fill.negatif {
+        background: var(--color-accent);
+    }
+    .progress-label {
+        margin: 0;
+        text-align: right;
+        font-size: 0.88rem;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .progress-label.negatif {
         color: var(--text-accent);
     }
 

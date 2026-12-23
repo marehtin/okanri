@@ -931,6 +931,10 @@
         .archives-grid .grid-row {
             grid-template-columns: repeat(4, 1fr);
         }
+        .comptes-grid .grid-head,
+        .comptes-grid .grid-row {
+            grid-template-columns: 1.5fr 1fr 1fr;
+        }
     }
 
 </style>

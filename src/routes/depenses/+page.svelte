@@ -60,10 +60,6 @@
             const y = Number(tx.date.slice(0, 4));
             if (Number.isInteger(y) && y > 0 && y < min) min = y;
         }
-        for (const ym of Object.keys(finances.data.allocations)) {
-            const y = Number(ym.slice(0, 4));
-            if (Number.isInteger(y) && y > 0 && y < min) min = y;
-        }
 
         return min;
     });

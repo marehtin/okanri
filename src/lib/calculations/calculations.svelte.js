@@ -1,7 +1,16 @@
 import defaultData from '#lib/data/account.json';
 import { browser } from '$app/env';
 
+import {
+    getMonthlyAllocations,
+    splitAmountByPercentages
+} from '#lib/calculations/calculations.js';
+
 const STORAGE_KEY = 'okanri_data';
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const YEAR_MONTH_RE = /^\d{4}-\d{2}$/;
+const INTEGER_KEY_RE = /^\d+$/;
+const VALID_TX_TYPES = new Set(['income', 'expense']);
 
 export const finances = $state({
     data: structuredClone(defaultData),
@@ -375,6 +384,65 @@ export function updateAllocations(yearMonth, allocationMap) {
 
 // ajouter un gain global
 // ajouter un gain dans une enveloppe (une fonction pour les deux)
+export function addIncome({ date, label, amount, accountId, envelopeId = null}){
+    // si envelopeId = null alors on réparti, sinon on n'ajoute que dans l'envelope en question
+    const trimmed = String(label).trim();
+    if (!trimmed) return { ok: false, error: 'Le libellé est obligatoire.' };
+    if (!ISO_DATE_RE.test(date)) return { ok: false, error: 'Date invalide (YYYY-MM-DD).' };
+
+    if (!Number.isInteger(amount) || amount <= 0) {
+        return { ok: false, error: 'Le montant doit être un entier strictement positif (en centimes).' };
+    }
+    if (!finances.data.accounts.some((a) => a.id === accountId)) {
+        return { ok: false, error: 'Compte bancaire introuvable.' };
+    }
+
+    const id = getNextId(finances.data.transactions);
+// Gain ciblé dans une seule enveloppe (test strict car id 0 est falsy)
+    if (envelopeId !== null && envelopeId !== undefined) {
+        if (!finances.data.envelopes.some((e) => e.id === envelopeId)) {
+            return { ok: false, error: 'Enveloppe introuvable.' };
+        }
+
+        finances.data.transactions.push({
+            id,
+            date,
+            type: 'income',
+            label: trimmed,
+            amount,
+            accountId,
+            envelopeId
+        });
+    } else {
+        // Gain global réparti selon les pourcentages du mois
+        const yearMonth = date.slice(0, 7);
+        const allocation = getMonthlyAllocations(finances.data, yearMonth);
+
+        let splits;
+        try {
+            splits = splitAmountByPercentages(amount, allocation);
+        } catch (err) {
+            return { ok: false, error: err.message };
+        }
+
+        if (!Object.hasOwn(finances.data.allocations, yearMonth)) {
+            finances.data.allocations[yearMonth] = allocation;
+        }
+
+        finances.data.transactions.push({
+            id,
+            date,
+            type: 'income',
+            label: trimmed,
+            amount,
+            accountId,
+            splits
+        });
+    }
+
+    const saved = saveFinances();
+    return saved.ok ? { ok: true, id } : saved;
+}
 
 // effectuer une dépense
 

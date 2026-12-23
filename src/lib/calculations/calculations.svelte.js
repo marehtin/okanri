@@ -1009,3 +1009,7 @@ export async function exportJson() {
     return { ok: true };
 }
 
+export function resetFinances() {
+    finances.data = structuredClone(defaultData);
+    return saveFinances();
+}

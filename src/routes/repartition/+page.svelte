@@ -7,6 +7,7 @@
         createEnvelope,
         deleteAccount,
         finances,
+        resetFinances,
         setEnvelopeArchived,
         updateAccountName,
         updateEnvelope,
@@ -358,6 +359,23 @@
 
         return { rows, remainderBase };
     });
+    let resetFeedback = $state(null);
+
+    function handleResetData() {
+        resetFeedback = null;
+        if (!confirm('Voulez-vous vraiment réinitialiser toutes vos données ? Cette action est irréversible.')) {
+            return;
+        }
+
+        const res = resetFinances();
+        if (res.ok) {
+            editingEnvId = null;
+            editingAccId = null;
+            resetFeedback = { type: 'ok', text: 'Données réinitialisées.' };
+        } else {
+            resetFeedback = { type: 'error', text: res.error };
+        }
+    }
 </script>
 <svelte:head>
     <title>Répartition — OKANRI</title>
@@ -707,9 +725,61 @@
         </div>
     </div>
 
+    <div class="tableau danger-zone">
+        <h2>Réinitialisation</h2>
+        <p class="danger-text">
+            Remet à zéro les comptes, enveloppes, transactions et opérations mensuelles (retour aux données initiales).
+        </p>
+        {#if resetFeedback}
+            <p class={['feedback', { error: resetFeedback.type === 'error' }]} role="status">
+                {resetFeedback.text}
+            </p>
+        {/if}
+        <button type="button" class="btn-danger" onclick={handleResetData}>
+            Réinitialiser les données
+        </button>
+    </div>
+
 </div>
 
 <style>
+    .danger-zone {
+        border: 1.5px solid var(--text-accent);
+        background: color-mix(in srgb, var(--text-accent) 6%, var(--bg-highlight));
+    }
+
+    .danger-text {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        font-size: 0.9rem;
+        color: var(--text-primary);
+        opacity: 0.85;
+    }
+
+    .btn-danger {
+        align-self: flex-start;
+        height: 2.4rem;
+        padding: 0 1rem;
+        border: 1.5px solid var(--text-accent);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text-accent);
+        font-family: 'Jura', system-ui, sans-serif;
+        font-size: 0.95rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .btn-danger:hover {
+        background: var(--text-accent);
+        color: var(--bg-surface);
+    }
+
+    .btn-danger:active {
+        transform: scale(0.97);
+    }
+
     .container {
         display: flex;
         flex-direction: column;
@@ -1122,6 +1192,11 @@
     }
 
     @media (max-width: 720px) {
+
+        .btn-danger {
+            width: 100%;
+        }
+
         .tableau {
             padding: 0.9rem 0.75rem;
         }

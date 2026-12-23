@@ -249,6 +249,41 @@ export function createEnvelope({ name, initialAmount = 0, targetAmount = null })
 }
 // supprimer une enveloppe
 
+export function deleteEnvelope(id) {
+    if (!finances.data.envelopes.some((e) => e.id === id)) {
+        return { ok: false, error: 'Enveloppe introuvable.' };
+    }
+
+    const usedInTx = finances.data.transactions.some(
+        (tx) =>
+            tx.envelopeId === id ||
+            (Array.isArray(tx.splits) && tx.splits.some((s) => s.envelopeId === id))
+    );
+    if (usedInTx) {
+        return {
+            ok: false,
+            error: 'Impossible de supprimer cette enveloppe : des opérations y sont rattachées.'
+        };
+    }
+
+    const key = String(id);
+    const usedInAlloc = Object.values(finances.data.allocations).some(
+        (map) => Number(map[key] ?? 0) > 0
+    );
+    if (usedInAlloc) {
+        return {
+            ok: false,
+            error: 'Passez d’abord cette enveloppe à 0 % dans vos allocations mensuelles.'
+        };
+    }
+
+    for (const map of Object.values(finances.data.allocations)) {
+        delete map[key];
+    }
+    finances.data.envelopes = finances.data.envelopes.filter((e) => e.id !== id);
+    return saveFinances();
+}
+
 // mettre à jour le nom d'une enveloppe
 
 // mettre à jour l'objectif de montant d'une enveloppe (>0 implique plan d'épargne)

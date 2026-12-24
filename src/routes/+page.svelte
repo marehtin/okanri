@@ -114,7 +114,9 @@
         const filteredData = {
             ...finances.data,
             transactions: (finances.data.transactions ?? []).filter(
-                (tx) => String(tx.label ?? '').trim().toLowerCase() !== 'déplacement'
+                (tx) => {
+                     const label = String(tx.label ?? '').trim().toLowerCase();
+                    return label !== 'déplacement' && label !== 'deplacement' && label !== 'bug'; }
             )
         };
 

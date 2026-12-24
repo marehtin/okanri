@@ -80,16 +80,7 @@
         }
     });
 
-    const firstYear = $derived.by(() => {
-        let min = currentYear;
-
-        for (const tx of finances.data.transactions) {
-            const y = Number(tx.date.slice(0, 4));
-            if (Number.isInteger(y) && y > 0 && y < min) min = y;
-        }
-
-        return min;
-    });
+    const firstYear = 2023;
 
     /**
      * @param {{ preventDefault: () => void; }} event
@@ -214,15 +205,30 @@
             return;
         }
 
-        const res = updateMonthlyTransaction(id, {
-            type: editMtType === 0 ? 'expense' : 'income',
-            label: editMtLabel,
-            amount: cents,
-            day: dayNum,
-            accountId: Number(editMtCompte),
-            envelopeId: editMtType === 0 ? Number(editMtRubrique) : editMtRubrique === '' ? null : Number(editMtRubrique)
-        });
+        const fromYearMonth = `${year}-${String(month).padStart(2, '0')}`;
 
+        const res = updateMonthlyTransaction(
+            id,
+            {
+                type: editMtType === 0 ? 'expense' : 'income',
+                label: editMtLabel,
+                amount: cents,
+                day: dayNum,
+                accountId: Number(editMtCompte),
+                envelopeId: editMtType === 0 ? Number(editMtRubrique) : editMtRubrique === '' ? null : Number(editMtRubrique)
+            },
+            fromYearMonth
+        );
+
+        if (res.ok) {
+            editingMtId = null;
+            mtFeedback = {
+                type: 'ok',
+                text: `Transaction mensuelle mise à jour à partir de ${fromYearMonth}.`
+            };
+        } else {
+            mtFeedback = { type: 'error', text: res.error };
+        }
         if (res.ok) {
             editingMtId = null;
             mtFeedback = {

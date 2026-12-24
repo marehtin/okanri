@@ -790,7 +790,11 @@ export function createMonthlyTransaction({ type, label, amount, day, accountId, 
 }
 
 // modifier une transaction mensuelle (ne modifie PAS les mois précédents ni lastAppliedMonth)
-export function updateMonthlyTransaction(id, { type, label, amount, day, accountId, envelopeId = null }) {
+export function updateMonthlyTransaction(
+    id,
+    { type, label, amount, day, accountId, envelopeId = null },
+    fromYearMonth = null
+) {
     const list = finances.data.monthlyTransactions ?? [];
     const mt = list.find((item) => item.id === id);
     if (!mt) return { ok: false, error: 'Transaction mensuelle introuvable.' };
@@ -814,6 +818,28 @@ export function updateMonthlyTransaction(id, { type, label, amount, day, account
         return { ok: false, error: 'Enveloppe introuvable.' };
     }
 
+    // Si aucun mois n'est fourni, on garde le mois actuel en fallback
+    const now = new Date();
+    const fallbackMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const startMonth = fromYearMonth || fallbackMonth;
+
+    // On pré-calcule les splits une seule fois si c'est un gain en répartition automatique
+    let autoSplits = null;
+    if (type === 'income' && envelopeId === null) {
+        const allocation = {};
+        for (const env of finances.data.envelopes) {
+            if (!env.archived && Number(env.allocation ?? 0) > 0) {
+                allocation[env.id] = Number(env.allocation);
+            }
+        }
+        try {
+            autoSplits = splitAmountByPercentages(amount, allocation);
+        } catch (err) {
+            return { ok: false, error: err.message };
+        }
+    }
+
+    // 1. Mise à jour du modèle
     mt.type = type;
     mt.label = trimmed;
     mt.amount = amount;
@@ -821,45 +847,32 @@ export function updateMonthlyTransaction(id, { type, label, amount, day, account
     mt.accountId = accountId;
     mt.envelopeId = type === 'income' && envelopeId === null ? null : envelopeId;
 
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth() + 1;
-    const currentMonth = `${year}-${String(month).padStart(2, '0')}`;
-    const maxDay = new Date(year, month, 0).getDate();
-    const targetDay = Math.min(day, maxDay);
-    const updatedDate = `${currentMonth}-${String(targetDay).padStart(2, '0')}`;
+    // 2. Mise à jour de toutes les occurrences >= startMonth
+    for (const tx of finances.data.transactions) {
+        if (tx.monthlyTransactionId !== id) continue;
 
-    const currentMonthTx = finances.data.transactions.find(
-        (tx) => tx.monthlyTransactionId === id && tx.date.startsWith(currentMonth)
-    );
+        const txMonth = tx.date.slice(0, 7); // "YYYY-MM"
+        if (txMonth < startMonth) continue;
 
-    if (currentMonthTx) {
-        currentMonthTx.date = updatedDate;
-        currentMonthTx.type = type;
-        currentMonthTx.label = trimmed;
-        currentMonthTx.amount = amount;
-        currentMonthTx.accountId = accountId;
+        const [y, m] = txMonth.split('-').map(Number);
+        const maxDay = new Date(y, m, 0).getDate();
+        const targetDay = Math.min(day, maxDay);
+
+        tx.date = `${txMonth}-${String(targetDay).padStart(2, '0')}`;
+        tx.type = type;
+        tx.label = trimmed;
+        tx.amount = amount;
+        tx.accountId = accountId;
 
         if (type === 'expense') {
-            currentMonthTx.envelopeId = envelopeId;
-            delete currentMonthTx.splits;
+            tx.envelopeId = envelopeId;
+            delete tx.splits;
         } else if (envelopeId !== null) {
-            currentMonthTx.envelopeId = envelopeId;
-            delete currentMonthTx.splits;
+            tx.envelopeId = envelopeId;
+            delete tx.splits;
         } else {
-            // Gain en répartition automatique : on recalcule les splits
-            const allocation = {};
-            for (const env of finances.data.envelopes) {
-                if (!env.archived && Number(env.allocation ?? 0) > 0) {
-                    allocation[env.id] = Number(env.allocation);
-                }
-            }
-            try {
-                currentMonthTx.splits = splitAmountByPercentages(amount, allocation);
-                delete currentMonthTx.envelopeId;
-            } catch (err) {
-                return { ok: false, error: err.message };
-            }
+            tx.splits = autoSplits.map((s) => ({ ...s }));
+            delete tx.envelopeId;
         }
     }
 

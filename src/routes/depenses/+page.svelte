@@ -326,7 +326,64 @@
             feedback = { type: 'error', text: res.error };
         }
     }
+    const accountColors = [
+        'var(--text-accentbis)', // Compte 1 (couleur actuelle)
+        '#3b82f6',               // Compte 2 (bleu)
+        '#f59e0b',               // Compte 3 (ambre)
+        '#10b981',               // Compte 4 (émeraude)
+        '#8b5cf6'                // Compte 5 (violet)
+    ];
 
+    function getAccountColor(accountId) {
+        const idx = accounts.findIndex((a) => a.id === accountId);
+        return accountColors[(idx >= 0 ? idx : 0) % accountColors.length];
+    }
+
+    // Répartition cumulée par compte bancaire pour chaque enveloppe (jusqu'à la fin de yearMonth)
+    const breakdownByEnvelope = $derived.by(() => {
+        const cutoff = `${yearMonth}-31`;
+        /** @type {Record<number, Record<number, number>>} */
+        const map = {};
+
+        for (const tx of finances.data.transactions ?? []) {
+            if (tx.date > cutoff) continue;
+            const accId = tx.accountId;
+
+            if (tx.type === 'expense' && tx.envelopeId != null) {
+                map[tx.envelopeId] ??= {};
+                map[tx.envelopeId][accId] = (map[tx.envelopeId][accId] ?? 0) - tx.amount;
+            } else if (tx.type === 'income') {
+                if (Array.isArray(tx.splits)) {
+                    for (const s of tx.splits) {
+                        map[s.envelopeId] ??= {};
+                        map[s.envelopeId][accId] = (map[s.envelopeId][accId] ?? 0) + s.amount;
+                    }
+                } else if (tx.envelopeId != null) {
+                    map[tx.envelopeId] ??= {};
+                    map[tx.envelopeId][accId] = (map[tx.envelopeId][accId] ?? 0) + tx.amount;
+                }
+            }
+        }
+
+        /** @type {Record<number, Array<{ accountId: number, name: string, amount: number, color: string }>>} */
+        const result = {};
+        for (const [envIdStr, accMap] of Object.entries(map)) {
+            const envId = Number(envIdStr);
+            result[envId] = Object.entries(accMap)
+                .map(([accIdStr, amount]) => {
+                    const accountId = Number(accIdStr);
+                    const acc = accounts.find((a) => a.id === accountId);
+                    return {
+                        accountId,
+                        name: acc?.name ?? `Compte ${accountId}`,
+                        amount,
+                        color: getAccountColor(accountId)
+                    };
+                })
+                .filter((seg) => seg.amount > 0);
+        }
+        return result;
+    });
 
 </script>
 <svelte:head>
@@ -464,6 +521,8 @@
         {@const p = progress[env.id] ?? { disponible: 0, total: 0, pourcentage: 0 }}
         {@const items = transactionsByEnvelope[env.id] ?? []}
         {@const goalReached = isSavings && (p.total > 0 ? p.disponible >= p.total : p.pourcentage >= 100)}
+        {@const segments = breakdownByEnvelope[env.id] ?? []}
+        {@const totalPositive = segments.reduce((sum, s) => sum + s.amount, 0)}
         <div class={['progress', { epargne: isSavings, 'goal-reached': goalReached }]}>
             <div class="progress-head">
                 <h3>{env.name}</h3>
@@ -483,16 +542,40 @@
                         aria-valuemin="0"
                         aria-valuemax="100"
                 >
-                    <div
-                            class={['progress-fill', { negatif: p.disponible < 0, epargne: isSavings }]}
-                            style:width={`${p.pourcentage}%`}
-                    ></div>
+                    {#if p.disponible > 0 && totalPositive > 0 && isSavings}
+                        {#each segments as seg (seg.accountId)}
+                            {@const widthPct = (seg.amount / totalPositive) * p.pourcentage}
+                            <div
+                                    class="progress-segment"
+                                    style:width={`${widthPct}%`}
+                                    style:background={seg.color}
+                                    title={`${seg.name} : ${formatEuros(seg.amount)}`}
+                            ></div>
+                        {/each}
+                    {:else}
+                        <div
+                                class={['progress-fill', { negatif: p.disponible < 0, epargne: isSavings }]}
+                                style:width={`${p.pourcentage}%`}
+                        ></div>
+                    {/if}
                 </div>
             </div>
 
             <p class={['progress-label', { negatif: p.disponible < 0 }]}>
                 {formatEuros(p.disponible)} disponibles / {formatEuros(p.total)}
             </p>
+
+            {#if isSavings && segments.length > 0}
+                <div class="account-legend">
+                    {#each segments as seg (seg.accountId)}
+                        <span class="legend-item">
+                            <span class="legend-dot" style:background={seg.color}></span>
+                            {seg.name} : {formatEuros(seg.amount)}
+                            ({Math.round((seg.amount / totalPositive) * 100)} %)
+                        </span>
+                    {/each}
+                </div>
+            {/if}
 
             {#if items.length === 0}
                 <p class="empty">Aucune opération ce mois-ci.</p>
@@ -876,11 +959,41 @@
     }
 
     .progress-bar {
+        display: flex;
         width: 100%;
         height: 12px;
         background: var(--bg-surface);
         border-radius: 999px;
         overflow: hidden;
+    }
+
+    .progress-segment {
+        height: 100%;
+        transition: width 0.25s ease;
+    }
+
+    .account-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem 0.75rem;
+        justify-content: flex-end;
+        font-size: 0.76rem;
+        color: var(--text-primary);
+        opacity: 0.85;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+    }
+
+    .legend-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
     }
 
     .progress-fill {

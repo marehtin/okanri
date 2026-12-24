@@ -111,12 +111,19 @@
     // --- Graphique 2 : Top des postes de dépenses (barres horizontales) ---
     const topExpenses = $derived.by(() => {
         const envelopes = finances.data.envelopes ?? [];
+        const filteredData = {
+            ...finances.data,
+            transactions: (finances.data.transactions ?? []).filter(
+                (tx) => String(tx.label ?? '').trim().toLowerCase() !== 'déplacement'
+            )
+        };
+
         const items = envelopes
             .map((env) => ({
                 id: env.id,
                 name: env.name,
                 // @ts-ignore
-                amount: getEnvelopeExpenses(finances.data, env.id, annee) ?? 0
+                amount: getEnvelopeExpenses(filteredData, env.id, annee) ?? 0
             }))
             .filter((item) => item.amount > 0)
             .sort((a, b) => b.amount - a.amount)
